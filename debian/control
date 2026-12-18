@@ -10,7 +10,7 @@ Package: oblio-core
 Section: metapackages
 Architecture: all
 Depends: ${misc:Depends},
- oblio-update,
+ oblio-apt-source, oblio-keyring, oblio-update,
 # system
  sudo, fish, micro, nano, vim, less, man-db, manpages, bash-completion,
  xdg-user-dirs, console-setup, locales, systemd-oomd, systemd-zram-generator,
@@ -60,6 +60,24 @@ Description: Oblio's update command and "updates are waiting" notice
  .
  Package lists refresh once a day and the login greeting (fish) says when
  updates are waiting. Nothing ever installs on its own.
+
+Package: oblio-keyring
+Architecture: all
+Depends: ${misc:Depends}
+Description: Oblio Archive Key, which apt checks Oblio's packages with
+ The public Oblio Archive Key, in /usr/share/keyrings. apt trusts it only for
+ Oblio's own archive (see oblio-apt-source), never for other sources.
+ .
+ New versions of this package carry the key's renewals, well before it
+ expires.
+
+Package: oblio-apt-source
+Architecture: all
+Depends: ${misc:Depends}, apt, ca-certificates, oblio-keyring
+Description: Oblio's package archive as an apt source
+ Adds Oblio's package archive to apt, next to Debian's
+ (/etc/apt/sources.list.d/oblio.sources), so apt installs and updates Oblio's
+ own packages. Edit the file to choose the channel this machine follows.
 
 Package: oblio-printing
 Section: metapackages

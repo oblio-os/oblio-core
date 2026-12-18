@@ -6,6 +6,8 @@ Oblio's base system, as Debian packages:
 |---|---|
 | `oblio-core` | the base system: pulls in everything below, plus Oblio's system settings |
 | `oblio-update` | `oblio-update`, the update command, and the "updates are waiting" check |
+| `oblio-keyring` | the Oblio Archive Key, which apt checks Oblio's packages with |
+| `oblio-apt-source` | Oblio's package archive as an apt source (`/etc/apt/sources.list.d/oblio.sources`) |
 | `oblio-printing`, `oblio-firmware-updates`, `oblio-controllers`, `oblio-tablets`, `oblio-devtools` | groups of Debian packages |
 
 ## Building

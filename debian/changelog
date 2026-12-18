@@ -1,6 +1,6 @@
 oblio-core (0.1) oblio-dev; urgency=medium
 
-  * First packaged version: the core metapackage, oblio-update and the optional
-    metapackages.
+  * First packaged version: the core metapackage, oblio-update, the archive
+    key and apt source, and the optional metapackages.
 
- -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Sat, 19 Dec 2026 12:00:00 +0000
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Fri, 18 Dec 2026 12:00:00 +0000

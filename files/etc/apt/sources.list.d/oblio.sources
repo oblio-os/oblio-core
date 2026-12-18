@@ -1,0 +1,11 @@
+# Oblio's own packages, next to Debian's. Signed by the Oblio Archive Key
+# (0C2D 4988 F252 36E4 9F1E  1ECD 6E4D 1AEB 58A4 B43C), which oblio-keyring keeps
+# up to date in /usr/share/keyrings.
+#
+# Suites is the channel this machine follows: oblio-dev (everything new, first)
+# or oblio-testing (what is about to be released).
+Types: deb
+URIs: https://oblio-os.github.io/oblio-archive/
+Suites: oblio-dev
+Components: main
+Signed-By: /usr/share/keyrings/oblio-archive-keyring.pgp
