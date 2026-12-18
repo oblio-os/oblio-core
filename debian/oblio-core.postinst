@@ -1,0 +1,25 @@
+#!/bin/sh
+# On the first install only: snapper set up the Oblio way, if / is btrfs and nobody set it up yet. Later upgrades never
+# touch it again: from then on it's the user's.
+set -e
+
+if [ "$1" = configure ] && [ -z "$2" ]; then
+    if [ "$(stat -f -c %T /)" = btrfs ] && [ ! -e /etc/snapper/configs/root ]; then
+        # snapshots around updates only: the last 3 updates, within a space limit (the template)
+        snapper --no-dbus -c root create-config -t oblio / || true
+        # quota lets snapper measure the space limit (and keeps "quota not working" out of every apt run)
+        snapper --no-dbus -c root setup-quota || true
+    fi
+    # Debian's snapshot at every boot would push update snapshots out
+    # (deb-systemd-helper: works in the installer's chroot too, and snapper's own upgrades keep it disabled)
+    if [ -e /usr/lib/systemd/system/snapper-boot.timer ]; then
+        deb-systemd-helper disable snapper-boot.timer >/dev/null || true
+    fi
+    # NetworkManager reads its configuration at start: pick up oblio.conf (manage every device) now, not at the next boot
+    # (deb-systemd-invoke: does nothing where services mustn't start, like an installer's chroot)
+    deb-systemd-invoke try-restart NetworkManager.service >/dev/null 2>&1 || true
+fi
+
+#DEBHELPER#
+
+exit 0

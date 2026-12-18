@@ -1,0 +1,6 @@
+// Oblio: know when updates are waiting, never install them by itself.
+// Once a day, refresh the package lists (Debian's apt-daily timer; nothing is installed: no unattended-upgrades).
+APT::Periodic::Update-Package-Lists "1";
+// Recount what's waiting after the lists change and after anything is installed. Never fails apt.
+APT::Update::Post-Invoke-Success { "if [ -x /usr/lib/oblio/update-check ]; then /usr/lib/oblio/update-check || true; fi"; };
+DPkg::Post-Invoke { "if [ -x /usr/lib/oblio/update-check ]; then /usr/lib/oblio/update-check || true; fi"; };

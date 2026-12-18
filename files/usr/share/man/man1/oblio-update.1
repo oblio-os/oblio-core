@@ -1,0 +1,33 @@
+.TH OBLIO-UPDATE 1 2026-12-19 Oblio
+.SH NAME
+oblio-update \- update the whole system, showing what's new first
+.SH SYNOPSIS
+.B oblio-update
+.SH DESCRIPTION
+.B oblio-update
+updates Debian's and Oblio's packages together. It refreshes the package
+lists, then shows what is waiting: security fixes, other Debian updates and
+Oblio's updates (with what changed in them), new packages the updates bring,
+and anything that would be removed. Nothing happens until you answer yes.
+.PP
+It installs in one apt run, so snapper's apt hook takes one snapshot before and
+one after. A config file you changed is kept; the package's new default is
+saved beside it as
+.IR file .dpkg-dist
+and listed at the end, with the command that undoes the update and whether a
+restart is needed.
+.PP
+Plain
+.B apt upgrade
+works too; snapshots and the "updates are waiting" count happen either way.
+.SH FILES
+.TP
+.I /var/lib/oblio/updates
+how many updates are waiting, refreshed after every apt run; the login
+greeting reads it.
+.TP
+.I /etc/apt/apt.conf.d/50oblio-updates
+refreshes the package lists once a day. Nothing installs on its own.
+.SH SEE ALSO
+.BR apt (8),
+.BR snapper (8)

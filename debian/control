@@ -1,0 +1,102 @@
+Source: oblio-core
+Section: misc
+Priority: optional
+Maintainer: tudorblank <118472364+tudorblank@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.7.2
+Rules-Requires-Root: no
+
+Package: oblio-core
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends},
+ oblio-update,
+# system
+ sudo, fish, micro, nano, vim, less, man-db, manpages, bash-completion,
+ xdg-user-dirs, console-setup, locales, systemd-oomd, systemd-zram-generator,
+# firmware: all consumer hardware, so any machine works on first boot
+ firmware-linux-free, firmware-misc-nonfree, firmware-amd-graphics,
+ firmware-intel-graphics, firmware-intel-misc, firmware-intel-sound,
+ firmware-nvidia-graphics, firmware-nvidia-gsp, firmware-iwlwifi,
+ firmware-realtek, firmware-atheros, firmware-brcm80211, firmware-mediatek,
+ firmware-libertas, firmware-cirrus, firmware-sof-signed, firmware-ath9k-htc,
+ firmware-carl9170, amd64-microcode, intel-microcode,
+# boot
+ linux-image-amd64, grub-efi-amd64-signed, shim-signed, efibootmgr, mokutil,
+ initramfs-tools, cryptsetup, cryptsetup-initramfs, btrfs-progs, snapper,
+# network
+ network-manager, wpasupplicant, iw, wireless-regdb, modemmanager,
+ usb-modeswitch, ufw, openssh-client, iputils-ping, bind9-dnsutils,
+ ca-certificates, curl, wget, systemd-timesyncd,
+# bluetooth, audio
+ bluez, pipewire, pipewire-pulse, pipewire-alsa, wireplumber, rtkit, alsa-utils,
+ alsa-ucm-conf, alsa-topology-conf,
+# hardware
+ power-profiles-daemon, acpi, usbutils, pciutils, smartmontools, nvme-cli,
+ hdparm, ethtool, dmidecode, hwinfo,
+# other disks
+ dosfstools, exfatprogs, ntfs-3g, xfsprogs, f2fs-tools, jfsutils, nilfs-tools,
+ mtools, lvm2, fsarchiver,
+# tools
+ unzip, zip, 7zip, rsync, ripgrep, plocate, duf, pv, btop, fastfetch,
+ tealdeer, command-not-found
+Conflicts: ifupdown
+Description: Oblio's base system
+ Everything an Oblio machine runs on, without a desktop: firmware for common
+ hardware, Secure Boot, btrfs snapshots around every update, NetworkManager,
+ PipeWire, Bluetooth and everyday command-line tools.
+ .
+ Also carries the few system files the base needs: NetworkManager manages every
+ network device, micro is the default editor, and snapper keeps the last three
+ updates' snapshots.
+
+Package: oblio-update
+Architecture: all
+Depends: ${misc:Depends}, apt
+Recommends: snapper, sudo
+Description: Oblio's update command and "updates are waiting" notice
+ oblio-update updates Debian's and Oblio's packages together: it shows what's
+ new first, then asks, keeps config files you changed and tells how to undo.
+ .
+ Package lists refresh once a day and the login greeting (fish) says when
+ updates are waiting. Nothing ever installs on its own.
+
+Package: oblio-printing
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends}, cups, ipp-usb, avahi-daemon, libnss-mdns
+Description: Oblio: printing
+ Printers on the network and over USB, found by themselves: CUPS, IPP over
+ USB and Avahi for discovery. Not in the core: most machines never print.
+
+Package: oblio-firmware-updates
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends}, fwupd
+Description: Oblio: device firmware updates
+ Firmware updates for laptops, docks and other devices from the Linux Vendor
+ Firmware Service (fwupd). Like every update, nothing installs by itself.
+
+Package: oblio-controllers
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends}, steam-devices
+Description: Oblio: game controllers
+ Access rules (udev) that let games use controllers and VR headsets without
+ running as root.
+
+Package: oblio-tablets
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends}, libwacom-common
+Description: Oblio: drawing tablets
+ Descriptions of Wacom and other drawing tablets (libwacom), which desktops
+ use to set up their buttons and pressure.
+
+Package: oblio-devtools
+Section: metapackages
+Architecture: all
+Depends: ${misc:Depends}, build-essential, git
+Description: Oblio: tools for building software
+ The C and C++ compilers, make and the Debian build basics
+ (build-essential), and git.

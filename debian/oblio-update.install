@@ -1,0 +1,5 @@
+files/usr/bin/oblio-update usr/bin
+files/usr/lib/oblio/update-check usr/lib/oblio
+files/etc/apt/apt.conf.d/50oblio-updates etc/apt/apt.conf.d
+files/usr/share/fish/vendor_functions.d/fish_greeting.fish usr/share/fish/vendor_functions.d
+files/usr/share/man/man1/oblio-update.1 usr/share/man/man1

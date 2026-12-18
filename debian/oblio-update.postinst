@@ -1,0 +1,11 @@
+#!/bin/sh
+set -e
+
+# count what's waiting now, so the login greeting is right before apt's next run
+if [ "$1" = configure ]; then
+    /usr/lib/oblio/update-check || true
+fi
+
+#DEBHELPER#
+
+exit 0

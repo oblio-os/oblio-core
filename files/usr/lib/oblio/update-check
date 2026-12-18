@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Counts the updates waiting (and how many are security fixes) into /var/lib/oblio/updates, which the login greeting
+# reads. Run by apt (/etc/apt/apt.conf.d/50oblio-updates) after the package lists change and after anything is
+# installed. Asks apt only what an upgrade would do (-s: simulate); never installs, never fails apt.
+set -u
+state=/var/lib/oblio/updates
+
+# updates only (Inst lines with an installed version), as oblio-update counts them; a full upgrade, as oblio-update
+# does it: a new kernel brings a new package, which a plain upgrade would hold back.
+# NoLocking: apt itself holds the lock while it runs this
+plan=$(apt-get -s -o Debug::NoLocking=1 dist-upgrade 2>/dev/null) || exit 0
+total=$(printf '%s\n' "$plan" | grep -c '^Inst [^ ]* \[')
+security=$(printf '%s\n' "$plan" | grep '^Inst [^ ]* \[' | grep -c -- '-security')
+
+mkdir -p "${state%/*}"
+tmp=$(mktemp "$state.XXXXXX") || exit 0
+printf 'total=%s\nsecurity=%s\nchecked=%s\n' "$total" "$security" "$(date +%s)" > "$tmp"
+chmod 644 "$tmp"
+mv -f "$tmp" "$state"

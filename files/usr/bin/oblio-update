@@ -1,0 +1,154 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Updates the whole system, Debian's and Oblio's packages together. Shows what's new first, then asks.
+#   oblio-update
+#
+# One apt run, so one snapshot pair (Debian's snapper hook takes a snapshot before and after it). A config file you
+# changed is kept; the package's new default lands next to it as .dpkg-dist and is listed at the end.
+# Plain "sudo apt upgrade" works too: this is the friendlier view, nothing depends on it.
+
+set -euo pipefail
+
+red=$'\e[1;31m' bold=$'\e[1m' faint=$'\e[2m' off=$'\e[0m'
+[[ -t 1 ]] || red='' bold='' faint='' off=''
+msg() { printf '%s==>%s %s%s%s\n' "$red" "$off" "$bold" "$*" "$off"; }
+die() { printf '%serror:%s %s\n' "$red" "$off" "$*" >&2; exit 1; }
+as_root() { if [[ $EUID == 0 ]]; then "$@"; else sudo "$@"; fi; }
+
+case "${1:-}" in
+    '') ;;
+    -h|--help) sed -n '3,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) die "unknown option: $1 (oblio-update --help)" ;;
+esac
+
+# the upgrade, with what no longer anything needs removed in the same run; apt waits for another apt to finish
+apt_opts=(-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
+plan() { apt-get -s -o Debug::NoLocking=1 --autoremove full-upgrade 2>/dev/null | grep -E '^(Inst|Remv) ' || true; }
+
+msg "Checking for updates"
+as_root apt-get -qq -o DPkg::Lock::Timeout=300 update || die "couldn't check for updates (see apt's message above). Nothing was changed."
+
+planned=$(plan)
+if [[ -z $planned ]]; then
+    echo "Everything is up to date."
+    exit 0
+fi
+
+# sort the plan: security / Debian / Oblio updates, packages new to the system, packages to remove
+inst_re='^Inst ([^ ]+) (\[([^]]*)\] )?\(([^ ]+) (.*) \[[^]]*\]\)'
+security=() debian=() oblio=() added=() removed=() leftovers=()
+declare -A old_version new_version
+while IFS= read -r line; do
+    if [[ $line =~ $inst_re ]]; then
+        name=${BASH_REMATCH[1]} old=${BASH_REMATCH[3]} new=${BASH_REMATCH[4]} origins=${BASH_REMATCH[5]}
+        old_version[$name]=$old new_version[$name]=$new
+        if [[ -z $old ]]; then added+=("$name")
+        elif [[ $origins =~ (^|, )Oblio: ]]; then oblio+=("$name")
+        elif [[ $origins == *-security* ]]; then security+=("$name")
+        else debian+=("$name")
+        fi
+    elif [[ $line =~ ^Remv\ ([^ ]+) ]]; then
+        removed+=("${BASH_REMATCH[1]}")
+    fi
+done <<< "$planned"
+
+# of the removals, which are only leftovers (nothing needs them any more) and which the update itself removes
+if (( ${#removed[@]} )); then
+    forced=$(apt-get -s -o Debug::NoLocking=1 full-upgrade 2>/dev/null | awk '/^Remv /{print $2}')
+    really=()
+    for p in "${removed[@]}"; do
+        if grep -qx -- "$p" <<< "$forced"; then really+=("$p"); else leftovers+=("$p"); fi
+    done
+    removed=("${really[@]}")
+fi
+
+show() { # title, packages
+    local title=$1; shift
+    (( $# )) || return 0
+    printf '\n  %s%s%s\n' "$bold" "$title" "$off"
+    for p in "$@"; do
+        if [[ -n ${old_version[$p]:-} ]]; then
+            printf '    %-32s %s%s → %s%s\n' "$p" "$faint" "${old_version[$p]}" "${new_version[$p]}" "$off"
+        else
+            printf '    %-32s %s%s%s\n' "$p" "$faint" "${new_version[$p]:-}" "$off"
+        fi
+    done
+}
+
+# what's new in Oblio's packages: their changelog entries since the installed version
+changes() ( # name old new; a subshell, so its temporary folder goes away with it
+    dir=$(mktemp -d); trap 'rm -rf "$dir"' EXIT
+    cd "$dir" && apt-get -qq download "$1=$3" >/dev/null 2>&1 || exit 0
+    deb=$(echo "$dir"/*.deb); [[ -f $deb ]] || exit 0
+    files=$(dpkg-deb --fsys-tarfile "$deb" | tar -t)
+    doc=$(grep -E "^\./usr/share/doc/$1/changelog(\.Debian)?\.gz$" <<< "$files") || exit 0
+    dpkg-deb --fsys-tarfile "$deb" | tar -xO "${doc%%$'\n'*}" | gzip -dc > changelog
+    awk -v old="$2" '
+        /^[a-z0-9][a-z0-9.+-]* \(/ { v = $2; gsub(/[()]/, "", v); if (v == old) exit; next }
+        /^  [*-] / || /^    [^ ]/ { if (++n <= 20) print "      " substr($0, 3) }' changelog
+)
+
+total=$(( ${#security[@]} + ${#debian[@]} + ${#oblio[@]} ))
+msg "$total update$( (( total == 1 )) || echo s)"
+show "Security fixes" "${security[@]}"
+show "Debian" "${debian[@]}"
+if (( ${#oblio[@]} )); then
+    printf '\n  %sOblio%s\n' "$bold" "$off"
+    for p in "${oblio[@]}"; do
+        printf '    %-32s %s%s → %s%s\n' "$p" "$faint" "${old_version[$p]}" "${new_version[$p]}" "$off"
+        changes "$p" "${old_version[$p]}" "${new_version[$p]}" || true
+    done
+fi
+show "New packages these updates bring" "${added[@]}"
+if (( ${#removed[@]} )); then
+    printf '\n  %sThese updates REMOVE:%s\n' "$red" "$off"
+    for p in "${removed[@]}"; do printf '    %s\n' "$p"; done
+fi
+if (( ${#leftovers[@]} )); then
+    printf '\n  %sNo longer needed by anything, removed too:%s\n' "$bold" "$off"
+    for p in "${leftovers[@]}"; do printf '    %s\n' "$p"; done
+fi
+echo
+
+read -rp "Install? [Y/n] " answer || answer=n
+[[ -z $answer || $answer == [yY]* ]] || { echo "Nothing was changed."; exit 0; }
+
+# install exactly what was shown: if new updates arrived meanwhile, say so instead
+[[ $(plan) == "$planned" ]] || die "the updates changed while you were reading. Run oblio-update again to see them."
+
+marker=$(mktemp); trap 'rm -f "$marker"' EXIT
+msg "Installing"
+as_root apt-get "${apt_opts[@]}" -y --autoremove full-upgrade
+as_root apt-get -qq clean
+
+msg "Done"
+# config files you had changed: kept as they were, the new default saved beside them
+# (-cnewer: dpkg gives the file the package's own date, but it only *appeared* now)
+mapfile -t kept < <(as_root find /etc -cnewer "$marker" -name '*.dpkg-dist' 2>/dev/null)
+if (( ${#kept[@]} )); then
+    echo "You had changed these config files, so yours were kept. The updates' new defaults are beside them:"
+    printf '  %s\n' "${kept[@]}"
+fi
+
+# the snapshot pair Debian's snapper hook just took
+if [[ -e /etc/snapper/configs/root ]]; then
+    pair=$(as_root snapper --csvout --no-headers list --columns number,type,pre-number 2>/dev/null \
+        | awk -F, '$2 == "post" { p = $3 ".." $1 } END { print p }')
+    [[ -n $pair ]] && echo "To undo this update: sudo snapper undochange $pair"
+fi
+
+# a restart puts a new kernel, firmware, microcode or core system library to use
+restart=()
+for p in "${security[@]}" "${debian[@]}" "${oblio[@]}" "${added[@]}"; do
+    case $p in
+        linux-image-*|firmware-*|*-microcode|systemd|libc6|dbus|dbus-daemon|libsystemd0|nvidia-*) restart+=("$p") ;;
+    esac
+done
+if [[ -e /run/reboot-required ]] && (( ! ${#restart[@]} )); then
+    mapfile -t restart < <(sort -u /run/reboot-required.pkgs 2>/dev/null); (( ${#restart[@]} )) || restart=(system)
+fi
+if (( ${#restart[@]} )); then
+    printf '%sRestart when you can%s: %s %s updated.\n' "$bold" "$off" \
+        "$(printf '%s ' "${restart[@]}" | sed 's/ $//; s/ /, /g')" "$( (( ${#restart[@]} == 1 )) && echo was || echo were)"
+fi
