@@ -1,0 +1,41 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Publishes the GitHub release for a version tag, after tools/deb-build: the .debs, their checksums, and the lines
+# that put them into an Oblio channel (a file in oblio-archive/channels).
+#   tools/release TAG          (run by CI when a tag is pushed; needs gh and GH_TOKEN)
+#
+# The tag must be v + the version in debian/changelog, written the way git allows: ~ becomes _ and : becomes %
+# (version 1.0~rc1 is tag v1.0_rc1). oblio-archive finds the release by the same rule.
+
+set -euo pipefail
+
+die() { echo "release: $*" >&2; exit 1; }
+
+tag=${1:?usage: tools/release TAG}
+cd "$(dirname "$0")/../build"
+
+changes=(*.changes)
+[ ${#changes[@]} = 1 ] && [ -f "${changes[0]}" ] || die "expected exactly one .changes file in build/"
+source=$(sed -n 's/^Source: //p' "${changes[0]}")
+version=$(sed -n 's/^Version: //p' "${changes[0]}")
+[ -n "$source" ] && [ -n "$version" ] || die "no Source or Version in ${changes[0]}"
+
+want=v$(printf '%s' "$version" | tr '~:' '_%')
+[ "$tag" = "$want" ] || die "tag $tag does not match debian/changelog: version $version needs tag $want"
+
+debs=(*.deb)
+[ -f "${debs[0]}" ] || die "no .deb files in build/"
+
+sha256sum "${debs[@]}" > SHA256SUMS
+{
+    echo "To put these packages into an Oblio channel, add these lines to its file in oblio-archive/channels:"
+    echo
+    echo '```'
+    for d in "${debs[@]}"; do
+        echo "$source $version $d $(sha256sum < "$d" | cut -d' ' -f1)"
+    done
+    echo '```'
+} > notes.md
+
+gh release create "$tag" --verify-tag --title "$source $version" --notes-file notes.md "${debs[@]}" SHA256SUMS
