@@ -1,0 +1,8 @@
+files/usr/bin/oblio-rollback usr/bin
+files/usr/lib/oblio/snapshot-boot usr/lib/oblio
+files/usr/lib/snapper/plugins/50-oblio usr/lib/snapper/plugins
+files/usr/lib/systemd/system/oblio-rollback-finish.service usr/lib/systemd/system
+files/etc/grub.d/11_oblio-snapshots etc/grub.d
+files/usr/share/initramfs-tools/hooks/oblio-snapshot usr/share/initramfs-tools/hooks
+files/usr/share/initramfs-tools/scripts/init-bottom/oblio-snapshot usr/share/initramfs-tools/scripts/init-bottom
+files/usr/share/man/man1/oblio-rollback.1 usr/share/man/man1

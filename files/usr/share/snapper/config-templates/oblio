@@ -1,4 +1,4 @@
-# Oblio's snapper settings for / (the installer runs: snapper -c root create-config -t oblio /)
+# Oblio's snapper settings for / (set up by oblio-core's first install)
 # Only update snapshots: Debian's apt hook (/etc/apt/apt.conf.d/80snapper) takes one before and one after each apt run.
 SUBVOLUME="/"
 FSTYPE="btrfs"

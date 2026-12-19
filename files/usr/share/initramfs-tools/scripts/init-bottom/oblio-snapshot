@@ -1,0 +1,37 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Snapshots are read-only. When one is started from the boot menu (oblio.snapshot=NUMBER), everything written to /
+# goes to memory instead, so it runs like a normal system and stays as it was. /home and the logs are the real ones.
+[ "$1" = prereqs ] && exit 0
+n=$(sed -n 's/.*oblio\.snapshot=\([0-9]*\).*/\1/p' /proc/cmdline)
+[ -n "$n" ] || exit 0
+
+low=/run/oblio/snapshot mem=/run/oblio/memory
+mkdir -p $low $mem
+modprobe overlay
+# shellcheck disable=SC2154  # rootmnt: set by initramfs-tools
+mount -t tmpfs -o mode=755 tmpfs $mem && mkdir $mem/up $mem/work && mount -o move "$rootmnt" $low || exit 0
+if ! mount -t overlay -o lowerdir=$low,upperdir=$mem/up,workdir=$mem/work overlay "$rootmnt"; then
+    mount -o move $low "$rootmnt"       # start it read-only rather than not at all
+    exit 0
+fi
+
+# / is no longer what fstab says: without its line, systemd doesn't try to remount it with btrfs's options.
+# /boot read-only: this session must not change the kernels or the boot menu (oblio-rollback makes it writable).
+sed -e '/^[^#][^ \t]*[ \t]\+\/[ \t]/d' \
+    -e 's/^\([^#][^ \t]*[ \t]\+\/boot[^ \t]*[ \t]\+[^ \t]\+[ \t]\+[^ \t]\+\)/\1,ro/' \
+    $low/etc/fstab > "$rootmnt/etc/fstab"
+
+# it records every good start in /boot, so here it could only fail
+ln -sf /dev/null "$rootmnt/etc/systemd/system/grub-common.service"
+
+# said at every login
+cat >> "$rootmnt/etc/motd" <<M
+
+  This is snapshot $n: your system as it was before or after an update, started to try it out.
+  What you change here, outside your home folder, is gone at the next restart.
+
+    To keep this system:  sudo oblio-rollback
+    To leave it:          restart
+
+M

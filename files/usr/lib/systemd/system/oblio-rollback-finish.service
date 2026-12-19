@@ -1,0 +1,12 @@
+[Unit]
+Description=Finish a rollback that was interrupted
+Documentation=man:oblio-rollback(1)
+ConditionPathExists=/boot/snapshots/rollback
+RequiresMountsFor=/boot /.snapshots
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/oblio-rollback --finish
+
+[Install]
+WantedBy=multi-user.target

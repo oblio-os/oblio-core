@@ -3,12 +3,28 @@
 # touch it again: from then on it's the user's.
 set -e
 
+# snapshots around updates only: the last 3 updates, within a space limit (the template)
+setup_snapper() {
+    config=/etc/snapper/configs/root
+    if mountpoint -q /.snapshots; then
+        # Oblio's disk layout: the snapshots' subvolume is already there, and create-config insists on making its own.
+        # So the other two things it does, done here: the config file, and its name in snapper's list
+        chmod 750 /.snapshots &&
+        mkdir -p "${config%/*}" &&
+        install -m 640 /usr/share/snapper/config-templates/oblio "$config" &&
+        sed -i -E '/^SNAPPER_CONFIGS=/{/["[:space:]]root["[:space:]]/!s/="/="root /;s/ "$/"/}' /etc/default/snapper &&
+        grep -q '^SNAPPER_CONFIGS="root' /etc/default/snapper
+    else
+        snapper --no-dbus -c root create-config -t oblio /
+    fi &&
+    # quota lets snapper measure the space limit (and keeps "quota not working" out of every apt run)
+    snapper --no-dbus -c root setup-quota
+}
+
 if [ "$1" = configure ] && [ -z "$2" ]; then
     if [ "$(stat -f -c %T /)" = btrfs ] && [ ! -e /etc/snapper/configs/root ]; then
-        # snapshots around updates only: the last 3 updates, within a space limit (the template)
-        snapper --no-dbus -c root create-config -t oblio / || true
-        # quota lets snapper measure the space limit (and keeps "quota not working" out of every apt run)
-        snapper --no-dbus -c root setup-quota || true
+        # not worth failing the whole install, but never silently: without it, updates can't be undone
+        setup_snapper || echo "oblio-core: WARNING: snapshots could not be set up, so updates can't be undone" >&2
     fi
     # Debian's snapshot at every boot would push update snapshots out
     # (deb-systemd-helper: works in the installer's chroot too, and snapper's own upgrades keep it disabled)

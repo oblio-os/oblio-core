@@ -1,0 +1,155 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Goes back to the system as it was in a snapshot, usually the one from right before an update.
+#   oblio-rollback             in a snapshot started from the boot menu: keep it. Otherwise: list the snapshots
+#   oblio-rollback NUMBER      go back to that snapshot
+#   oblio-rollback --yes ...   without asking (and without restarting)
+#
+# The programs and settings go back; /home, /root, /srv and the logs stay as they are. The system it replaces is kept
+# as the subvolume @replaced until the next rollback.
+
+# How it survives a power cut at any moment:
+#   1. a writable copy of the snapshot is made, named @replaced;
+#   2. /boot/snapshots/rollback notes which snapshot, and the copy's UUID;
+#   3. @ and @replaced swap names, in one step: from here on the next start is the old system;
+#   4. a boot menu that starts it with the kernels kept in /boot/snapshots, in one step;
+#   5. the snapshot's kernels, then its own boot menu, go back into /boot, each file replaced in one step;
+#   6. the note is removed.
+# Cut before 3: nothing happened. After 3: the note says what is left, and step 5 runs again from the start, by
+# oblio-rollback-finish.service at the next start. Only right between 3 and 4 may that start need the boot menu's
+# "Go back to before an update".
+
+set -euo pipefail
+shopt -s nullglob
+
+saved=/boot/snapshots note=$saved/rollback grub=/boot/grub/grub.cfg
+tool=/usr/lib/oblio/snapshot-boot
+done_mark=/run/oblio/went-back     # until the restart, so it isn't done twice
+
+die() { echo "error: $*" >&2; exit 1; }
+ask() { local a; read -rp "$1 " a || a=n; printf '%s' "${a,,}"; }
+
+yes=0 finish=0 n=
+while (( $# )); do
+    case $1 in
+        -y|--yes) yes=1 ;;
+        --finish) finish=1 ;;
+        -h|--help) sed -n '4,10p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+        *[!0-9]*|'') die "unknown option: $1 (oblio-rollback --help)" ;;
+        *) n=$1 ;;
+    esac
+    shift
+done
+if (( EUID != 0 )); then
+    (( yes )) && set -- --yes
+    exec sudo -- "$0" "$@" ${n:+"$n"}
+fi
+
+started=$(sed -n 's/.*oblio\.snapshot=\([0-9]*\).*/\1/p' /proc/cmdline)     # the snapshot this session runs, if any
+[[ ! -e $done_mark && $(findmnt -nro FSROOT /) != /@replaced ]] || die "already went back: restart to use it."
+[[ -n $started ]] || "$tool" supported ||
+    die "this needs Oblio's disk layout (a btrfs system with a separate /boot). Here, 'sudo snapper undochange' can undo an update's file changes."
+
+top=$(mktemp -d)
+trap 'umount "$top" 2>/dev/null || true; rmdir "$top"' EXIT
+mount -t btrfs -o subvolid=5 "$(findmnt -nvro SOURCE /.snapshots)" "$top"
+uuid_of() { btrfs subvolume show "$1" | awk '$1 == "UUID:" { print $2 }'; }
+
+# steps 5 and 6
+restore_boot() {
+    local from=$saved/$1 f
+    [[ -s $from/grub.cfg ]] || die "snapshot $1's kernels are missing from $from."
+    for f in "$from"/{vmlinuz,initrd.img,config,System.map}-*; do
+        [[ ! $f -ef /boot/${f##*/} ]] || continue       # unchanged since the snapshot: still the same file
+        ln -f "$f" /boot/.oblio-new
+        mv -fT /boot/.oblio-new "/boot/${f##*/}"
+    done
+    cp "$from/grub.cfg" $grub.oblio-new
+    sync -f /boot
+    mv -fT $grub.oblio-new $grub
+    sync -f /boot
+    for f in /boot/{vmlinuz,initrd.img,config,System.map}-*; do     # the replaced system's, now unused
+        [[ -e $from/${f##*/} ]] || rm -f "$f"
+    done
+    rm -f "$note"
+    sync -f /boot
+}
+
+# was a rollback interrupted between its two halves?
+if [[ -s $note ]]; then
+    mount -o remount,rw /boot
+    read -r noted uuid < "$note"
+    if [[ $(uuid_of "$top/@") == "$uuid" ]]; then
+        echo "Finishing the rollback to snapshot $noted that was interrupted."
+        restore_boot "$noted"
+        if [[ -n $started ]]; then
+            mount -o remount,ro /boot || true
+            mkdir -p "${done_mark%/*}"; touch "$done_mark"
+            echo "Done. Restart to use it."
+        elif [[ ! -d /usr/lib/modules/$(uname -r)/kernel ]]; then
+            echo "This kernel belongs to the replaced system: restarting."
+            systemctl reboot
+        fi
+        exit 0
+    fi
+    rm -f "$note" $grub.oblio-new       # cut off before the swap: nothing had changed
+fi
+(( ! finish )) || exit 0
+
+n=${n:-$started}
+if [[ -z $n ]]; then
+    list=$("$tool" list)
+    [[ -n $list ]] || { echo "No snapshots to go back to yet: one is taken before and after every update."; exit 0; }
+    printf 'Snapshots you can go back to:\n\n'
+    printf '  %s\n' "${list//$'\n'/$'\n'  }"
+    printf '\nGo back with: sudo oblio-rollback NUMBER\n'
+    exit 0
+fi
+[[ -d $top/@snapshots/$n/snapshot ]] || die "there is no snapshot $n (oblio-rollback lists them)."
+[[ -s $saved/$n/grub.cfg ]] || die "snapshot $n can't be gone back to: its kernels weren't kept (oblio-rollback lists those that can)."
+! pgrep -x 'apt|apt-get|aptitude|dpkg' >/dev/null || die "packages are being installed right now. Try again when that's done."
+
+# subvolumes someone made inside the system aren't part of its snapshots
+mapfile -t nested < <(btrfs subvolume list -o "$top/@" | sed 's/.* path @//')
+
+what=$("$tool" list | awk -F'\t' -v n="$n" '$1 == n { print $2 }')
+echo "Going back to snapshot $n: $what"
+echo "  Goes back: programs, settings in /etc, and what programs keep in /var/lib."
+echo "  Stays:     your files in /home, /root and /srv, and the logs."
+if (( ${#nested[@]} )); then
+    echo "  Not in any snapshot, so it stays behind with the replaced system (subvolume @replaced):"
+    printf '    %s\n' "${nested[@]}"
+fi
+if (( ! yes )); then
+    [[ $(ask "Go back? [y/N]") == y* ]] || { echo "Nothing was changed."; exit 0; }
+fi
+
+# the system replaced last time goes, unless it holds subvolumes someone made: then it's only renamed
+if [[ -d $top/@replaced ]]; then
+    if [[ -z $(btrfs subvolume list -o "$top/@replaced") ]]; then
+        btrfs -q subvolume delete "$top/@replaced"
+    else
+        aside=@replaced-$(date +%Y%m%d-%H%M%S)
+        mv -T "$top/@replaced" "$top/$aside"
+        echo "Kept the system replaced last time as $aside: it holds subvolumes of its own."
+    fi
+fi
+
+trap '' INT TERM HUP      # Ctrl+C or a closed terminal doesn't stop it half-way (it takes a second or two)
+mount -o remount,rw /boot
+btrfs -q subvolume snapshot "$top/@snapshots/$n/snapshot" "$top/@replaced"     # 1
+echo "$n $(uuid_of "$top/@replaced")" > "$note.new"                            # 2
+sed -E "s#([[:space:]])/(vmlinuz|initrd\.img)-#\1/snapshots/$n/\2-#g" "$saved/$n/grub.cfg" > $grub.oblio-new
+sync -f "$top"; sync -f /boot
+mv -fT "$note.new" "$note"; sync -f /boot
+mv --exchange -T "$top/@" "$top/@replaced"                                     # 3
+sync -f "$top"
+mv -fT $grub.oblio-new $grub; sync -f /boot                                    # 4
+restore_boot "$n"                                                              # 5, 6
+# until the restart this is still the replaced system: it must not touch the kernels any more
+mount -o remount,ro /boot || true
+mkdir -p "${done_mark%/*}"; touch "$done_mark"
+
+echo "Done. The next start is the system from $what"
+if (( ! yes )) && [[ $(ask "Restart now? [Y/n]") != n* ]]; then systemctl reboot; fi

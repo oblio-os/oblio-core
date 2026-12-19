@@ -22,12 +22,23 @@ case "${1:-}" in
     *) die "unknown option: $1 (oblio-update --help)" ;;
 esac
 
+# started from the boot menu to try it out: what's installed would be gone at the next restart
+! grep -q 'oblio\.snapshot=' /proc/cmdline ||
+    die "this is a snapshot, started to try it out: updates wouldn't last. Keep it first (sudo oblio-rollback) or restart."
+
 # the upgrade, with what no longer anything needs removed in the same run; apt waits for another apt to finish
 apt_opts=(-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
 plan() { apt-get -s -o Debug::NoLocking=1 --autoremove full-upgrade 2>/dev/null | grep -E '^(Inst|Remv) ' || true; }
 
 msg "Checking for updates"
 as_root apt-get -qq -o DPkg::Lock::Timeout=300 update || die "couldn't check for updates (see apt's message above). Nothing was changed."
+
+# an earlier run was cut short (a power cut, a full disk) and left packages half installed: finish those first
+if [[ -n $(as_root dpkg --audit 2>/dev/null) ]]; then
+    msg "Finishing an update that was interrupted"
+    as_root dpkg --force-confdef --force-confold --configure -a ||
+        die "some packages could not be finished (see the messages above). 'sudo oblio-rollback' lists the systems you can go back to."
+fi
 
 planned=$(plan)
 if [[ -z $planned ]]; then
@@ -97,7 +108,10 @@ if (( ${#oblio[@]} )); then
     printf '\n  %sOblio%s\n' "$bold" "$off"
     for p in "${oblio[@]}"; do
         printf '    %-32s %s%s → %s%s\n' "$p" "$faint" "${old_version[$p]}" "${new_version[$p]}" "$off"
-        changes "$p" "${old_version[$p]}" "${new_version[$p]}" || true
+        # packages built from one source share their changelog: say it once
+        news=$(changes "$p" "${old_version[$p]}" "${new_version[$p]}") || true
+        [[ -z $news || $news == "${said:-}" ]] || printf '%s\n' "$news"
+        said=$news
     done
 fi
 show "New packages these updates bring" "${added[@]}"
@@ -111,6 +125,8 @@ if (( ${#leftovers[@]} )); then
 fi
 echo
 
+[[ $(stat -f -c %T /) != btrfs || -e /etc/snapper/configs/root ]] ||
+    printf '%sNo snapshots are set up, so this update can'"'"'t be undone.%s\n' "$red" "$off"
 read -rp "Install? [Y/n] " answer || answer=n
 [[ -z $answer || $answer == [yY]* ]] || { echo "Nothing was changed."; exit 0; }
 
@@ -135,7 +151,14 @@ fi
 if [[ -e /etc/snapper/configs/root ]]; then
     pair=$(as_root snapper --csvout --no-headers list --columns number,type,pre-number 2>/dev/null \
         | awk -F, '$2 == "post" { p = $3 ".." $1 } END { print p }')
-    [[ -n $pair ]] && echo "To undo this update: sudo snapper undochange $pair"
+    # going back to the "before" snapshot also brings its kernels back, which undochange can't
+    startable=$(as_root /usr/lib/oblio/snapshot-boot list 2>/dev/null || true)
+    if [[ -n $pair && $'\n'$startable == *$'\n'"${pair%..*}"$'\t'* ]]; then
+        echo "To undo this update: sudo oblio-rollback ${pair%..*}"
+    # with a separate /boot, undochange across a kernel update leaves a system that doesn't start
+    elif [[ -n $pair ]] && ! mountpoint -q /boot; then
+        echo "To undo this update: sudo snapper undochange $pair"
+    fi
 fi
 
 # a restart puts a new kernel, firmware, microcode or core system library to use

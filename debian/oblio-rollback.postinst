@@ -1,0 +1,12 @@
+#!/bin/sh
+set -e
+
+# the boot menu gets (or keeps) "Go back to before an update"; during an installation there may be no menu yet
+if [ "$1" = configure ] && [ -e /boot/grub/grub.cfg ]; then
+    /usr/lib/oblio/snapshot-boot menu || true
+    update-grub || true
+fi
+
+#DEBHELPER#
+
+exit 0

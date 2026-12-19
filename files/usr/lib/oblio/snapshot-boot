@@ -1,0 +1,114 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Keeps the snapshots startable from the boot menu, on Oblio's disk layout (a btrfs system in @, snapshots in
+# @snapshots, a separate /boot). Kernels live in /boot, outside the snapshots, so each snapshot's are kept in
+# /boot/snapshots/NUMBER: hard links, which take no space until an update replaces the originals.
+#   snapshot-boot supported      is this Oblio's disk layout? (the other commands do nothing when it isn't)
+#   snapshot-boot add NUMBER     keep the current kernels and boot menu for a new snapshot
+#   snapshot-boot remove NUMBER  let them go
+#   snapshot-boot menu           write the menu's list of snapshots
+#   snapshot-boot list           the startable snapshots, newest first: NUMBER<tab>when, what
+#
+# Run by snapper (/usr/lib/snapper/plugins/50-oblio), GRUB's menu script (/etc/grub.d/11_oblio-snapshots) and
+# oblio-rollback.
+
+set -euo pipefail
+shopt -s nullglob
+
+saved=/boot/snapshots
+keep=2      # when /boot runs low, the newest snapshots that never lose their kernels: the last update's pair
+
+supported() {
+    [[ $(findmnt -nro FSTYPE,FSROOT /) == 'btrfs /@' && $(findmnt -nro FSTYPE,FSROOT /.snapshots) == 'btrfs /@snapshots' ]] \
+        && mountpoint -q /boot
+}
+
+kernel_files() { local f; for f in /boot/{vmlinuz,initrd.img,config,System.map}-*; do printf '%s\n' "$f"; done; }
+
+# the snapshots that have kernels here, newest first
+numbers() { local d; for d in "$saved"/[0-9]*; do printf '%s\n' "${d##*/}"; done | sort -rn; }
+
+# when it was taken and what it is, for people
+describe() {
+    local info=/.snapshots/$1/info.xml type date what
+    type=$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$info" | head -n1)
+    date=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$info" | head -n1)
+    case $type in
+        pre) what='before an update' ;;
+        post) what='after an update' ;;
+        # the only text a person typed: GRUB's script characters must not get through
+        *) what=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$info" | head -n1 | tr -cd 'A-Za-z0-9 .,_-') ;;
+    esac
+    printf '%s, %s' "$(LC_ALL=C date -d "$date UTC" '+%a %d %b %Y, %H:%M')" "${what:-snapshot}"
+}
+
+# Room in /boot for what one update can write: every kernel's files once more, and one new kernel. The oldest
+# snapshots give up their kernels first (they can still be looked into, not started).
+make_room() {
+    local sizes need free n
+    mapfile -t sizes < <(kernel_files | xargs -r -d '\n' stat -Lc %s)
+    need=0; for n in "${sizes[@]}"; do need=$((need + n)); done
+    n=$(printf '%s\n' /boot/vmlinuz-* | wc -l)
+    need=$((need + need / (n > 0 ? n : 1)))
+    while read -r n; do
+        free=$(df -B1 --output=avail /boot | tail -n1)
+        (( free < need )) || return 0
+        echo "/boot is running low: snapshot $n can no longer be started" >&2
+        rm -rf "${saved:?}/$n"
+    done < <(numbers | tail -n +$((keep + 1)) | tac)
+}
+
+add() {
+    local n=$1 tmp=$saved/.new
+    # only a system that has oblio-rollback itself can be started and then kept
+    [[ -x /.snapshots/$n/snapshot/usr/bin/oblio-rollback && -s /boot/grub/grub.cfg ]] || return 0
+    mkdir -p "$saved"; chmod 700 "$saved"
+    rm -rf "$tmp"; mkdir "$tmp"
+    kernel_files | xargs -r -d '\n' ln -t "$tmp"
+    cp /boot/grub/grub.cfg "$tmp/"
+    rm -rf "${saved:?}/$n"; mv -T "$tmp" "$saved/$n"
+    make_room
+}
+
+# One entry per snapshot: the first Linux entry of the menu it was saved with (so the same kernel options), pointed at
+# its own kernels and at the snapshot. Written aside, then renamed: a full disk or a power cut leaves the old list.
+menu() {
+    local n tmp
+    [[ -d $saved ]] || return 0
+    for n in $(numbers); do [[ -d /.snapshots/$n/snapshot ]] || rm -rf "${saved:?}/$n"; done
+    tmp=$(mktemp "$saved/.menu.XXXXXX")
+    # shellcheck disable=SC2064  # now is when $tmp is known
+    trap "rm -f '$tmp'" EXIT
+    for n in $(numbers); do
+        awk -v n="$n" -v title="$(describe "$n")" '
+            $1 == "menuentry" { inside = 1; ok = 0; body = ""; next }
+            inside && $1 == "}" {
+                if (ok) { printf "menuentry \047%s\047 {\n%s}\n", title, body; exit }
+                inside = 0
+            }
+            inside {
+                if ($1 == "linux") {
+                    ok = sub(/\/vmlinuz-/, "/snapshots/" n "/vmlinuz-") && sub(/subvol=@/, "subvol=@snapshots/" n "/snapshot")
+                    $0 = $0 " oblio.snapshot=" n
+                }
+                if ($1 == "initrd") gsub(/ \/|\t\//, " /snapshots/" n "/")
+                body = body $0 "\n"
+            }' "$saved/$n/grub.cfg"
+    done > "$tmp"
+    sync "$tmp"
+    mv -f "$tmp" "$saved/menu.cfg"
+}
+
+list() { local n; for n in $(numbers); do printf '%s\t%s\n' "$n" "$(describe "$n")"; done; }
+
+number() { [[ ${1:-} =~ ^[0-9]+$ ]] || { echo "snapshot-boot: not a snapshot number: ${1:-}" >&2; exit 1; }; }
+
+case ${1:-} in
+    supported) supported ;;
+    add) number "${2:-}"; supported || exit 0; add "$2"; menu ;;
+    remove) number "${2:-}"; supported || exit 0; rm -rf "${saved:?}/$2"; menu ;;
+    menu) supported || exit 0; menu ;;
+    list) list ;;
+    *) sed -n '4,15p' "$0" | sed 's/^# \{0,1\}//' >&2; exit 1 ;;
+esac

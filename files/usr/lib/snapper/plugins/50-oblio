@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# snapper runs this around everything it does to a snapshot: ACTION SUBVOLUME FILESYSTEM NUMBER...
+# Keeps the boot menu's list of snapshots, and their kernels, up to date.
+[ "${2:-}" = / ] || exit 0
+case $1 in
+    create-snapshot-post) exec /usr/lib/oblio/snapshot-boot add "$4" ;;
+    delete-snapshot-post) exec /usr/lib/oblio/snapshot-boot remove "$4" ;;
+esac

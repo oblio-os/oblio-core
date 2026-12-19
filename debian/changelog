@@ -1,3 +1,17 @@
+oblio-core (0.2) oblio-dev; urgency=medium
+
+  * New: oblio-rollback. When an update goes wrong, choose "Go back to before
+    an update" in the boot menu, even if the system no longer starts. Needs
+    Oblio's disk layout, which the installer will create.
+  * Fix: snapshots were never set up when the disk already had a place for
+    them (as on Oblio's own layout), and nothing said so.
+  * oblio-update: the undo command it prints now brings the kernel back too.
+  * oblio-update: says so when updates are not protected by snapshots.
+  * oblio-update: finishes packages an earlier, interrupted update left half
+    installed, instead of saying everything is up to date.
+
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Sat, 19 Dec 2026 12:00:00 +0000
+
 oblio-core (0.1) oblio-dev; urgency=medium
 
   * First packaged version: the core metapackage, oblio-update, the archive

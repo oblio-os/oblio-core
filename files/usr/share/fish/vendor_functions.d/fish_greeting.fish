@@ -3,6 +3,8 @@
 # ~/.config/fish/functions/fish_greeting.fish replaces this.
 function fish_greeting
     status is-login; or return
+    # a snapshot started to try it out isn't the place to update
+    string match -q '*oblio.snapshot=*' < /proc/cmdline; and return
     set -l file /var/lib/oblio/updates
     test -r $file; or return
     set -l total (string match -rg '^total=(\d+)$' < $file)

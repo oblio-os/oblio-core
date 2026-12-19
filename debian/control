@@ -10,7 +10,7 @@ Package: oblio-core
 Section: metapackages
 Architecture: all
 Depends: ${misc:Depends},
- oblio-apt-source, oblio-keyring, oblio-update,
+ oblio-apt-source, oblio-keyring, oblio-rollback, oblio-update,
 # system
  sudo, fish, micro, nano, vim, less, man-db, manpages, bash-completion,
  xdg-user-dirs, console-setup, locales, systemd-oomd, systemd-zram-generator,
@@ -60,6 +60,19 @@ Description: Oblio's update command and "updates are waiting" notice
  .
  Package lists refresh once a day and the login greeting (fish) says when
  updates are waiting. Nothing ever installs on its own.
+
+Package: oblio-rollback
+Architecture: all
+Depends: ${misc:Depends}, btrfs-progs, coreutils (>= 9.5), grub2-common,
+ initramfs-tools, procps, snapper
+Recommends: sudo
+Description: go back to the system as it was before an update
+ Puts the snapshots taken around every update in the boot menu, so a system
+ that no longer starts can be started as it was before, and oblio-rollback
+ makes that the system again. Files in /home stay as they are.
+ .
+ Works on Oblio's disk layout (btrfs, with a separate /boot), encrypted or
+ not; on any other it does nothing.
 
 Package: oblio-keyring
 Architecture: all
