@@ -1,0 +1,10 @@
+PRETTY_NAME="Oblio @VERSION@"
+NAME="Oblio"
+VERSION="@VERSION@"
+VARIANT="Oblio"
+VARIANT_ID=oblio
+ID=debian
+VERSION_ID="13"
+VERSION_CODENAME=trixie
+HOME_URL="https://github.com/oblio-os"
+BUG_REPORT_URL="https://github.com/oblio-os/oblio-core/issues"

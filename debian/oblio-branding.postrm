@@ -1,0 +1,25 @@
+#!/bin/sh
+# Gives the system its Debian name back.
+set -e
+
+case $1 in
+remove | abort-install)
+    if [ -e /usr/lib/os-release.debian ]; then
+        mv -f /usr/lib/os-release.debian /usr/lib/os-release
+    fi
+    dpkg-divert --quiet --package oblio-branding --no-rename --divert /usr/lib/os-release.debian --remove /usr/lib/os-release
+    if [ -e /etc/issue ]; then
+        rm -f /etc/issue.debian     # somebody's own /etc/issue stays
+    elif [ -e /etc/issue.debian ]; then
+        mv /etc/issue.debian /etc/issue
+    fi
+    dpkg-divert --quiet --package oblio-branding --no-rename --divert /etc/issue.debian --remove /etc/issue
+    if [ "$1" = remove ] && [ -e /boot/grub/grub.cfg ] && command -v update-grub >/dev/null; then
+        update-grub || true
+    fi
+    ;;
+esac
+
+#DEBHELPER#
+
+exit 0

@@ -1,0 +1,2 @@
+# not shipped on purpose: with Debian's /etc/issue set aside, the login screen shows our /usr/lib/issue
+oblio-branding: diversion-for-unknown-file etc/issue *

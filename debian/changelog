@@ -1,3 +1,11 @@
+oblio-core (0.3) oblio-dev; urgency=medium
+
+  * New: the system calls itself Oblio on the login screen, in the boot menu
+    and in system information. Programs still see Debian 13, so other
+    projects' installers keep working.
+
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Sat, 19 Dec 2026 21:43:18 +0000
+
 oblio-core (0.2) oblio-dev; urgency=medium
 
   * New: oblio-rollback. When an update goes wrong, choose "Go back to before

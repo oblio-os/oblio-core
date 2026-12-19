@@ -7,6 +7,7 @@ Oblio's base system, as Debian packages:
 | `oblio-core` | the base system: pulls in everything below, plus Oblio's system settings |
 | `oblio-update` | `oblio-update`, the update command, and the "updates are waiting" check |
 | `oblio-rollback` | `oblio-rollback` and the boot menu's "Go back to before an update": undo an update, even one that doesn't start |
+| `oblio-branding` | the system's name: Oblio where people read it, Debian 13 for programs that ask |
 | `oblio-keyring` | the Oblio Archive Key, which apt checks Oblio's packages with |
 | `oblio-apt-source` | Oblio's package archive as an apt source (`/etc/apt/sources.list.d/oblio.sources`) |
 | `oblio-printing`, `oblio-firmware-updates`, `oblio-controllers`, `oblio-tablets`, `oblio-devtools` | groups of Debian packages |

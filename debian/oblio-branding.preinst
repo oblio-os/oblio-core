@@ -1,0 +1,23 @@
+#!/bin/sh
+# Debian's base-files owns the two files that name the system. They're diverted: base-files keeps updating its own
+# copies, as *.debian, and they come back when this package goes.
+set -e
+
+if [ "$1" = install ]; then
+    # copied, not moved: the system is never without an os-release
+    if [ -e /usr/lib/os-release ] && [ ! -e /usr/lib/os-release.debian ]; then
+        cp -p /usr/lib/os-release /usr/lib/os-release.debian
+    fi
+    dpkg-divert --quiet --package oblio-branding --no-rename --divert /usr/lib/os-release.debian --add /usr/lib/os-release
+
+    # the login screen: without /etc/issue, ours in /usr/lib/issue shows. An /etc/issue somebody changed stays, and wins
+    if [ -f /etc/issue ] && [ ! -e /etc/issue.debian ] &&
+        dpkg-query -W -f='${Conffiles}\n' base-files | grep -q " /etc/issue $(md5sum < /etc/issue | cut -d' ' -f1)"; then
+        mv /etc/issue /etc/issue.debian
+    fi
+    dpkg-divert --quiet --package oblio-branding --no-rename --divert /etc/issue.debian --add /etc/issue
+fi
+
+#DEBHELPER#
+
+exit 0

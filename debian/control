@@ -10,7 +10,7 @@ Package: oblio-core
 Section: metapackages
 Architecture: all
 Depends: ${misc:Depends},
- oblio-apt-source, oblio-keyring, oblio-rollback, oblio-update,
+ oblio-apt-source, oblio-branding, oblio-keyring, oblio-rollback, oblio-update,
 # system
  sudo, fish, micro, nano, vim, less, man-db, manpages, bash-completion,
  xdg-user-dirs, console-setup, locales, systemd-oomd, systemd-zram-generator,
@@ -39,7 +39,7 @@ Depends: ${misc:Depends},
  mtools, lvm2, fsarchiver,
 # tools
  unzip, zip, 7zip, rsync, ripgrep, plocate, duf, pv, btop, fastfetch,
- tealdeer, command-not-found
+ tealdeer, command-not-found, lsb-release
 Conflicts: ifupdown
 Description: Oblio's base system
  Everything an Oblio machine runs on, without a desktop: firmware for common
@@ -73,6 +73,16 @@ Description: go back to the system as it was before an update
  .
  Works on Oblio's disk layout (btrfs, with a separate /boot), encrypted or
  not; on any other it does nothing.
+
+Package: oblio-branding
+Architecture: all
+Depends: ${misc:Depends}
+Description: Oblio's name, on the login screen, boot menu and system information
+ Names the system Oblio wherever people read it. Programs that ask still get
+ Debian 13, which Oblio is built on, so other projects' installers keep
+ working.
+ .
+ Removing it brings Debian's name back.
 
 Package: oblio-keyring
 Architecture: all
