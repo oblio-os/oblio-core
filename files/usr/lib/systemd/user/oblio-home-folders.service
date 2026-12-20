@@ -1,0 +1,11 @@
+[Unit]
+Description=Make the home folders (Documents, Downloads...)
+# people only: not root, not the accounts services run as
+ConditionUser=!@system
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/oblio/home-folders
+
+[Install]
+WantedBy=default.target

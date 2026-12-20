@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Makes Desktop, Documents, Downloads, Music, Pictures, Public and Videos, named in the user's language. Debian only
+# does this inside a desktop. Runs at every login; a folder the user removed or moved stays that way.
+set -e
+
+# no Templates folder: the first time only, so whoever wants one can have it. Pointing it at the home folder is the
+# documented way to switch one off, and a desktop that runs xdg-user-dirs-update itself respects it
+[ -e "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" ] || xdg-user-dirs-update --set TEMPLATES "$HOME"
+exec xdg-user-dirs-update

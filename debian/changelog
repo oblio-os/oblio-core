@@ -5,6 +5,8 @@ oblio-core (0.3) oblio-dev; urgency=medium
     projects' installers keep working.
   * Fix: oblio-core now brings the GRUB package that puts boot loader updates
     on the disk. Debian's installer adds it too, so nobody was missing it yet.
+  * New: Documents, Downloads, Music and the other usual folders are made at
+    the first login, in your language. No Templates folder.
 
  -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Sat, 19 Dec 2026 21:43:18 +0000
 
