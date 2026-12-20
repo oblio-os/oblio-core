@@ -1,6 +1,8 @@
 files/etc/NetworkManager/conf.d/oblio.conf etc/NetworkManager/conf.d
 files/etc/profile.d/oblio-editor.sh etc/profile.d
+files/etc/profile.d/oblio-path.sh etc/profile.d
 files/usr/share/fish/vendor_conf.d/oblio-editor.fish usr/share/fish/vendor_conf.d
+files/usr/share/fish/vendor_conf.d/oblio-path.fish usr/share/fish/vendor_conf.d
 files/usr/share/snapper/config-templates/oblio usr/share/snapper/config-templates
 files/usr/lib/oblio/setup-snapshots usr/lib/oblio
 files/usr/lib/oblio/home-folders usr/lib/oblio
