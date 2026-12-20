@@ -1,0 +1,21 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Sets up snapper for / the Oblio way: snapshots around updates only, the last 3 updates, within a space limit (the
+# template). Run once, by oblio-core's first installation on btrfs, or by the installer on the system it copied.
+set -e
+
+config=/etc/snapper/configs/root
+if mountpoint -q /.snapshots; then
+    # Oblio's disk layout: the snapshots' subvolume is already there, and create-config insists on making its own.
+    # So the other two things it does, done here: the config file, and its name in snapper's list
+    chmod 750 /.snapshots &&
+    mkdir -p "${config%/*}" &&
+    install -m 640 /usr/share/snapper/config-templates/oblio "$config" &&
+    sed -i -E '/^SNAPPER_CONFIGS=/{/["[:space:]]root["[:space:]]/!s/="/="root /;s/ "$/"/}' /etc/default/snapper &&
+    grep -q '^SNAPPER_CONFIGS="root' /etc/default/snapper
+else
+    snapper --no-dbus -c root create-config -t oblio /
+fi &&
+# quota lets snapper measure the space limit (and keeps "quota not working" out of every apt run)
+snapper --no-dbus -c root setup-quota
