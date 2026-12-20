@@ -22,7 +22,8 @@ Depends: ${misc:Depends},
  firmware-libertas, firmware-cirrus, firmware-sof-signed, firmware-ath9k-htc,
  firmware-carl9170, amd64-microcode, intel-microcode,
 # boot
- linux-image-amd64, grub-efi-amd64-signed, shim-signed, efibootmgr, mokutil,
+ linux-image-amd64, grub-efi-amd64, grub-efi-amd64-signed, shim-signed,
+ efibootmgr, mokutil,
  initramfs-tools, cryptsetup, cryptsetup-initramfs, btrfs-progs, snapper,
 # network
  network-manager, wpasupplicant, iw, wireless-regdb, modemmanager,
