@@ -1,0 +1,14 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# The boot menu in Oblio's colors instead of Debian's blue. Only Debian's own default is replaced: a background picture or
+# other colors stay. To change them, set menu_color_normal and menu_color_highlight in /etc/grub.d/40_custom.
+set -e
+# the package was removed, and this file stayed behind as a setting
+grep -q '^NAME="\{0,1\}Oblio' /usr/lib/os-release || exit 0
+cat <<'M'
+if [ "$menu_color_normal" = cyan/blue ]; then
+    set menu_color_normal=light-gray/black
+    set menu_color_highlight=light-red/black
+    export menu_color_normal menu_color_highlight
+fi
+M

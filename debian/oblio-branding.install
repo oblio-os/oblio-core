@@ -1,2 +1,3 @@
 files/usr/lib/issue usr/lib
 files/usr/lib/os-release usr/lib
+files/etc/grub.d/06_oblio-colors etc/grub.d

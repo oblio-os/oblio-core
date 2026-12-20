@@ -9,6 +9,7 @@ oblio-core (0.3) oblio-dev; urgency=medium
     the first login, in your language. No Templates folder.
   * Fix: reboot, shutdown and poweroff work without typing their full path.
     Debian only lets root find them.
+  * New: the boot menu is black with red, no longer blue.
 
  -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Sat, 19 Dec 2026 21:43:18 +0000
 
