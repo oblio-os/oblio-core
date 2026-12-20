@@ -5,6 +5,10 @@
 # does this inside a desktop. Runs at every login; a folder the user removed or moved stays that way.
 set -e
 
+# at the first login the shell makes this folder at the same moment, and xdg-user-dirs-update gives up when it loses
+# that race. mkdir -p doesn't mind
+mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
+
 # no Templates folder: the first time only, so whoever wants one can have it. Pointing it at the home folder is the
 # documented way to switch one off, and a desktop that runs xdg-user-dirs-update itself respects it
 [ -e "${XDG_CONFIG_HOME:-$HOME/.config}/user-dirs.dirs" ] || xdg-user-dirs-update --set TEMPLATES "$HOME"
