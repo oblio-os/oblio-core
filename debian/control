@@ -33,7 +33,7 @@ Depends: ${misc:Depends},
  bluez, pipewire, pipewire-pulse, pipewire-alsa, wireplumber, rtkit, alsa-utils,
  alsa-ucm-conf, alsa-topology-conf,
 # hardware
- power-profiles-daemon, acpi, usbutils, pciutils, smartmontools, nvme-cli,
+ power-profiles-daemon, upower, acpi, usbutils, pciutils, smartmontools, nvme-cli,
  hdparm, ethtool, dmidecode, hwinfo,
 # other disks
  dosfstools, exfatprogs, ntfs-3g, xfsprogs, f2fs-tools, jfsutils, nilfs-tools,
@@ -48,8 +48,8 @@ Description: Oblio's base system
  PipeWire, Bluetooth and everyday command-line tools.
  .
  Also carries the few system files the base needs: NetworkManager manages every
- network device, micro is the default editor, and snapper keeps the last three
- updates' snapshots.
+ network device, micro is the default editor, and snapper keeps snapshots of
+ the last three updates and the last three installs.
 
 Package: oblio-update
 Architecture: all
@@ -67,10 +67,11 @@ Architecture: all
 Depends: ${misc:Depends}, btrfs-progs, coreutils (>= 9.5), grub2-common,
  initramfs-tools, procps, snapper
 Recommends: sudo
-Description: go back to the system as it was before an update
- Puts the snapshots taken around every update in the boot menu, so a system
- that no longer starts can be started as it was before, and oblio-rollback
- makes that the system again. Files in /home stay as they are.
+Description: go back to the system as it was before an update or an install
+ Names the snapshots taken around every apt run and keeps the last three
+ updates and the last three installs or removals. Puts them in the boot menu,
+ so a system that no longer starts can be started as it was before, and
+ oblio-rollback makes that the system again. Files in /home stay as they are.
  .
  Works on Oblio's disk layout (btrfs, with a separate /boot), encrypted or
  not; on any other it does nothing.

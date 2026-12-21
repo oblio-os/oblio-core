@@ -1,19 +1,27 @@
-.TH OBLIO-ROLLBACK 1 2026-12-19 Oblio
+.TH OBLIO-ROLLBACK 1 2026-12-21 Oblio
 .SH NAME
-oblio-rollback \- go back to the system as it was before an update
+oblio-rollback \- go back to the system as it was before an update or an install
 .SH SYNOPSIS
 .B oblio-rollback
 .RB [ \-\-yes ]
 .RI [ number ]
 .SH DESCRIPTION
-Every update takes a snapshot of the system before and after it, and the last
-three updates' are kept.
+Every apt run takes a snapshot of the system before and after it, named after
+what it did:
+.IR "before an update (12 packages)" ,
+.IR "after installing cowsay" ,
+.IR "before removing htop" .
+An apt run that gave any package another version is an update, whatever
+command started it. The last three updates and the last three installs or
+removals are kept, apart: installing things never pushes out an update's
+snapshots. A run that left packages half installed adds
+.IR unfinished .
 .B oblio-rollback
 makes one of them the system again.
 .PP
 .B If the system no longer starts:
 choose
-.I Go back to before an update
+.I Go back to an earlier state
 in the boot menu and pick a snapshot. It starts like the normal system, only
 what it changes outside your home folder is forgotten at the next restart. If it
 works, run
@@ -76,11 +84,22 @@ to undo an update.
 When
 .I /boot
 runs low on space, the oldest snapshots give up their kernels: they can still
-be looked into, but not started.
+be looked into, but not started. The newest pair and the newest update's pair
+always keep theirs.
+.PP
+Only apt runs take snapshots:
+.B dpkg \-i
+on its own doesn't (use
+.B apt install ./file.deb
+instead).
 .SH FILES
 .TP
 .I /boot/snapshots
 the snapshots' kernels and their list for the boot menu.
+.TP
+.I /usr/lib/oblio/snapshot-label
+names each apt run's snapshots and keeps three of each kind, called by
+.IR /etc/apt/apt.conf.d/81oblio-snapshots .
 .SH SEE ALSO
 .BR oblio-update (1),
 .BR snapper (8)

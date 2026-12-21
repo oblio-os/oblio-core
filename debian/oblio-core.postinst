@@ -18,6 +18,16 @@ if [ "$1" = configure ] && [ -z "$2" ]; then
     deb-systemd-invoke try-restart NetworkManager.service >/dev/null 2>&1 || true
 fi
 
+# 0.4 keeps the last 3 updates and the last 3 installs apart; snapper's own limit has to make room for both (the
+# trim is snapshot-label's). Only where the limit is still exactly 0.3's: a limit someone chose stays theirs.
+# Through snapper itself: its service keeps the settings it read in memory, and wouldn't see the file change.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4 && [ -e /etc/snapper/configs/root ] &&
+        grep -qx 'NUMBER_LIMIT="2-6"' /etc/snapper/configs/root; then
+    snapper -c root set-config NUMBER_LIMIT=2-14 >/dev/null 2>&1 ||
+        snapper --no-dbus -c root set-config NUMBER_LIMIT=2-14 >/dev/null 2>&1 ||
+        echo "oblio-core: WARNING: couldn't raise snapper's NUMBER_LIMIT to 2-14: some installs' snapshots may go early" >&2
+fi
+
 #DEBHELPER#
 
 exit 0

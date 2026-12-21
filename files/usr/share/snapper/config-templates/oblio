@@ -18,7 +18,7 @@ BACKGROUND_COMPARISON="no"
 # the last 3 updates (a before and an after each); down to the last one when the space limits above are hit
 NUMBER_CLEANUP="yes"
 NUMBER_MIN_AGE="0"
-NUMBER_LIMIT="2-6"
+NUMBER_LIMIT="2-14"
 NUMBER_LIMIT_IMPORTANT="2-6"
 
 # no hourly/daily snapshots

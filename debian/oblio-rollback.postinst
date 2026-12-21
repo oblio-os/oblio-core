@@ -1,10 +1,22 @@
 #!/bin/sh
 set -e
 
-# the boot menu gets (or keeps) "Go back to before an update"; during an installation there may be no menu yet
+# the boot menu gets (or keeps) "Go back to an earlier state"; during an installation there may be no menu yet
 if [ "$1" = configure ] && [ -e /boot/grub/grub.cfg ]; then
     /usr/lib/oblio/snapshot-boot menu || true
     update-grub || true
+fi
+
+# The update that brings 0.4: apt read its settings before snapshot-label arrived, so it names this run's "before"
+# snapshot itself, and leaves the "after" (taken once dpkg is done) to the next apt run.
+if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4 && [ -e /etc/snapper/configs/root ]; then
+    n=$(cat /var/tmp/snapper-apt 2>/dev/null || true)
+    case $n in
+        ''|*[!0-9]*) ;;
+        *) if snapper modify -d "an update (Oblio 0.4)" -u important=yes "$n" >/dev/null 2>&1; then
+               printf '%s\nyes\n%s\n' "$n" "an update (Oblio 0.4)" > /run/oblio-snapshot-label || true
+           fi ;;
+    esac
 fi
 
 #DEBHELPER#

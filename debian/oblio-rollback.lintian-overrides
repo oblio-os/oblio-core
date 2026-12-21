@@ -1,0 +1,4 @@
+# only reads the number Debian's own snapper apt hook (80snapper) writes there; nothing is created in /var/tmp
+oblio-rollback: possibly-insecure-handling-of-tmp-files-in-maintainer-script /var/tmp [postinst:*]
+# "function" is inside the awk program, not the shell's
+oblio-rollback: bash-term-in-posix-shell 'function * [usr/lib/oblio/snapshot-label:*]

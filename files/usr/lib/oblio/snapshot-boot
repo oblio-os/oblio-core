@@ -17,7 +17,7 @@ set -euo pipefail
 shopt -s nullglob
 
 saved=/boot/snapshots
-keep=2      # when /boot runs low, the newest snapshots that never lose their kernels: the last update's pair
+keep=2      # when /boot runs low, the newest snapshots that never lose their kernels: the last apt run's pair
 
 supported() {
     [[ $(findmnt -nro FSTYPE,FSROOT /) == 'btrfs /@' && $(findmnt -nro FSTYPE,FSROOT /.snapshots) == 'btrfs /@snapshots' ]] \
@@ -25,6 +25,17 @@ supported() {
 }
 
 kernel_files() { local f; for f in /boot/{vmlinuz,initrd.img,config,System.map}-*; do printf '%s\n' "$f"; done; }
+
+# the newest update's pair (marked important by snapshot-label): it keeps its kernels too
+last_update() {
+    local n
+    for n in $(numbers); do
+        if tr -d ' \n' 2>/dev/null < "/.snapshots/$n/info.xml" | grep -q '<key>important</key><value>yes</value>'; then
+            echo "$n"; sed -n 's:.*<pre_num>\(.*\)</pre_num>.*:\1:p' "/.snapshots/$n/info.xml"; return 0
+        fi
+    done
+    echo none       # grep -f with nothing to match would drop everything
+}
 
 # the snapshots that have kernels here, newest first
 numbers() { local d; for d in "$saved"/[0-9]*; do printf '%s\n' "${d##*/}"; done | sort -rn; }
@@ -34,11 +45,14 @@ describe() {
     local info=/.snapshots/$1/info.xml type date what
     type=$(sed -n 's:.*<type>\(.*\)</type>.*:\1:p' "$info" | head -n1)
     date=$(sed -n 's:.*<date>\(.*\)</date>.*:\1:p' "$info" | head -n1)
-    case $type in
-        pre) what='before an update' ;;
-        post) what='after an update' ;;
-        # the only text a person typed: GRUB's script characters must not get through
-        *) what=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$info" | head -n1 | tr -cd 'A-Za-z0-9 .,_-') ;;
+    # snapshot-label's name for an apt run ("an update (12 packages)", "installing cowsay"), or anyone's:
+    # GRUB's script characters must not get through
+    what=$(sed -n 's:.*<description>\(.*\)</description>.*:\1:p' "$info" | head -n1 | tr -cd 'A-Za-z0-9 .,()+:_-')
+    case $type:$what in
+        pre:apt) what='before a change by apt' ;;       # taken before 0.4, or without snapshot-label
+        post:apt) what='after a change by apt' ;;
+        pre:?*) what="before $what" ;;
+        post:?*) what="after $what" ;;
     esac
     printf '%s, %s' "$(LC_ALL=C date -d "$date UTC" '+%a %d %b %Y, %H:%M')" "${what:-snapshot}"
 }
@@ -56,7 +70,7 @@ make_room() {
         (( free < need )) || return 0
         echo "/boot is running low: snapshot $n can no longer be started" >&2
         rm -rf "${saved:?}/$n"
-    done < <(numbers | tail -n +$((keep + 1)) | tac)
+    done < <(numbers | tail -n +$((keep + 1)) | grep -vxF -f <(last_update) | tac)
 }
 
 add() {

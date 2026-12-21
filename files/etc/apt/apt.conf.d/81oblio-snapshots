@@ -1,0 +1,5 @@
+// Oblio: names the snapshots taken around every apt run (by Debian's 80snapper), and keeps the last 3 updates and the
+// last 3 installs/removals apart. /usr/lib/oblio/snapshot-label never fails, so it never stops apt.
+DPkg::Pre-Install-Pkgs { "if [ -x /usr/lib/oblio/snapshot-label ]; then /usr/lib/oblio/snapshot-label before; else cat >/dev/null; fi"; };
+DPkg::Tools::Options::if::Version "3";
+DPkg::Post-Invoke { "if [ -x /usr/lib/oblio/snapshot-label ]; then /usr/lib/oblio/snapshot-label after || true; fi"; };

@@ -6,3 +6,5 @@ files/etc/grub.d/11_oblio-snapshots etc/grub.d
 files/usr/share/initramfs-tools/hooks/oblio-snapshot usr/share/initramfs-tools/hooks
 files/usr/share/initramfs-tools/scripts/init-bottom/oblio-snapshot usr/share/initramfs-tools/scripts/init-bottom
 files/usr/share/man/man1/oblio-rollback.1 usr/share/man/man1
+files/usr/lib/oblio/snapshot-label usr/lib/oblio
+files/etc/apt/apt.conf.d/81oblio-snapshots etc/apt/apt.conf.d

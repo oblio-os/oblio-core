@@ -1,7 +1,7 @@
 #!/bin/bash
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
-# Goes back to the system as it was in a snapshot, usually the one from right before an update.
+# Goes back to the system as it was in a snapshot, usually the one from right before an update or an install.
 #   oblio-rollback             in a snapshot started from the boot menu: keep it. Otherwise: list the snapshots
 #   oblio-rollback NUMBER      go back to that snapshot
 #   oblio-rollback --yes ...   without asking (and without restarting)
@@ -18,7 +18,7 @@
 #   6. the note is removed.
 # Cut before 3: nothing happened. After 3: the note says what is left, and step 5 runs again from the start, by
 # oblio-rollback-finish.service at the next start. Only right between 3 and 4 may that start need the boot menu's
-# "Go back to before an update".
+# "Go back to an earlier state".
 
 set -euo pipefail
 shopt -s nullglob
@@ -100,7 +100,7 @@ fi
 n=${n:-$started}
 if [[ -z $n ]]; then
     list=$("$tool" list)
-    [[ -n $list ]] || { echo "No snapshots to go back to yet: one is taken before and after every update."; exit 0; }
+    [[ -n $list ]] || { echo "No snapshots to go back to yet: one is taken before and after every update, install and removal."; exit 0; }
     printf 'Snapshots you can go back to:\n\n'
     printf '  %s\n' "${list//$'\n'/$'\n'  }"
     printf '\nGo back with: sudo oblio-rollback NUMBER\n'

@@ -28,7 +28,7 @@ ln -sf /dev/null "$rootmnt/etc/systemd/system/grub-common.service"
 # said at every login
 cat >> "$rootmnt/etc/motd" <<M
 
-  This is snapshot $n: your system as it was before or after an update, started to try it out.
+  This is snapshot $n: your system as it was before or after a change, started to try it out.
   What you change here, outside your home folder, is gone at the next restart.
 
     To keep this system:  sudo oblio-rollback

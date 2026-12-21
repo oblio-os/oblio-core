@@ -1,3 +1,21 @@
+oblio-core (0.4) oblio-dev; urgency=medium
+
+  * New: installing things no longer pushes out the snapshots of your last
+    updates. The last three updates and the last three installs or removals
+    are kept, apart.
+  * New: snapshots say what happened: "before an update (12 packages)",
+    "after installing cowsay", "before removing htop". In the boot menu,
+    now "Go back to an earlier state", and in oblio-rollback.
+  * New: a snapshot of a run that left packages half installed says so
+    ("unfinished").
+  * Fix: when /boot runs low, the newest update can always still be started
+    from the boot menu, not only the newest snapshots.
+  * New: upower, which tells programs about the battery. A desktop's battery
+    icon and low-battery warning will need it.
+  * oblio-update is the way to update Oblio; apt upgrade is just as safe.
+
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Mon, 21 Dec 2026 16:00:00 +0000
+
 oblio-core (0.3) oblio-dev; urgency=medium
 
   * New: the system calls itself Oblio on the login screen, in the boot menu

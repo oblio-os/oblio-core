@@ -6,4 +6,6 @@
 case $1 in
     create-snapshot-post) exec /usr/lib/oblio/snapshot-boot add "$4" ;;
     delete-snapshot-post) exec /usr/lib/oblio/snapshot-boot remove "$4" ;;
+    # a new name (snapshot-label names every apt run's pair right after snapper takes it)
+    modify-snapshot-post) exec /usr/lib/oblio/snapshot-boot menu ;;
 esac

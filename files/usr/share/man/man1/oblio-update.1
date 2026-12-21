@@ -1,4 +1,4 @@
-.TH OBLIO-UPDATE 1 2026-12-19 Oblio
+.TH OBLIO-UPDATE 1 2026-12-21 Oblio
 .SH NAME
 oblio-update \- update the whole system, showing what's new first
 .SH SYNOPSIS
@@ -11,15 +11,22 @@ Oblio's updates (with what changed in them), new packages the updates bring,
 and anything that would be removed. Nothing happens until you answer yes.
 .PP
 It installs in one apt run, so snapper's apt hook takes one snapshot before and
-one after. A config file you changed is kept; the package's new default is
+one after, kept as one of the last three updates. A config file you changed is kept; the package's new default is
 saved beside it as
 .IR file .dpkg-dist
 and listed at the end, with the command that undoes the update and whether a
 restart is needed.
 .PP
-Plain
+.B oblio-update
+is the way to update Oblio. Plain
 .B apt upgrade
-works too; snapshots and the "updates are waiting" count happen either way.
+and
+.B apt full-upgrade
+work too and are just as safe: the snapshots, their names and the "updates are
+waiting" count happen either way. (The older
+.B apt-get upgrade
+holds new kernels back until a
+.BR full-upgrade .)
 .SH FILES
 .TP
 .I /var/lib/oblio/updates

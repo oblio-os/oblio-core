@@ -1,0 +1,134 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Names the snapshots Debian's snapper hook takes around every apt run, and keeps the last 3 updates and the last 3
+# installs/removals apart. Run by apt (/etc/apt/apt.conf.d/81oblio-snapshots):
+#   snapshot-label before    apt's list of changes on stdin (Pre-Install-Pkgs, version 3): names the "before"
+#                            snapshot and marks an update as important
+#   snapshot-label after     (Post-Invoke) names the "after" snapshot the same way, then trims
+#
+# An apt run that gives any package another version is an update, whatever command started it. Never fails and never
+# stops apt: without snapper set up (no btrfs, the installer's chroot) it does nothing.
+
+state=/run/oblio-snapshot-label     # NUMBER, IMPORTANT (yes/no) and LABEL of this run's "before" snapshot
+keep=3                              # pairs of each kind
+
+snapper_ok() { [ -e /etc/snapper/configs/root ] && command -v snapper >/dev/null 2>&1; }
+
+# what apt is about to do, from its list: KIND<tab>LABEL
+describe_run() {
+    awk -F' ' '
+        # the configuration comes first, up to an empty line; the command line typed is in it
+        !body { if ($0 == "") body = 1
+                else if (index($0, "CommandLine::AsString=") == 1) cmd = substr($0, 23)
+                next }
+        NF < 9 { next }
+        seen[$1]++ { next }
+        {   all++
+            if ($2 != "-" && $6 != "-" && $5 != "=") upd++
+            else if ($2 == "-") { new++; newn[new] = $1 }
+            else if ($6 == "-") { rem++; remn[rem] = $1 }
+            else { re++; ren[re] = $1 } }
+        # the names asked for on the command line, else the first ones: "cowsay", "cowsay and htop", "cowsay, htop and 2 more"
+        function names(n, list,    i, k, pick, c, rest) {
+            c = 0
+            for (i = 1; i <= n; i++) if (index(" " words " ", " " list[i] " ")) pick[++c] = list[i]
+            if (!c) for (i = 1; i <= n; i++) pick[++c] = list[i]
+            if (c == 1) return pick[1]
+            if (c == 2) return pick[1] " and " pick[2]
+            rest = c - 2
+            return pick[1] ", " pick[2] " and " rest " more"
+        }
+        function part(verb, n, list) { return n ? (out ? ", " : "") verb " " names(n, list) : "" }
+        END {
+            if (!all) exit
+            # the words typed, without versions (=1.2), releases (/trixie) or architectures (:amd64)
+            gsub(/%20/, " ", cmd); n = split(cmd, w, " ")
+            for (i = 1; i <= n; i++) { x = w[i]; sub(/[=\/:].*/, "", x); words = words " " x }
+            if (upd) { printf "yes\tan update (%d package%s)\n", all, (all == 1 ? "" : "s"); exit }
+            out = out part("installing", new, newn)
+            out = out part("removing", rem, remn)
+            out = out part("reinstalling", re, ren)
+            printf "no\t%s\n", out
+        }'
+}
+
+# GRUB titles and snapper descriptions: plain characters only (package names, digits, the words above)
+clean() { printf '%s' "$1" | tr -cd 'A-Za-z0-9 .,()+:_-' | cut -c1-120; }
+
+# names the "after" of the run that took "before" NUMBER, the same way (adding ", unfinished" when asked)
+name_after() {
+    post=$(snapper --csvout --no-headers list --columns number,type,pre-number |
+        awk -F, -v n="$1" '$2 == "post" && $3 == n { p = $1 } END { print p }')
+    [ -n "$post" ] || return 0
+    if [ "$2" = yes ]; then snapper modify -d "$3" -u important=yes "$post" || true
+    else snapper modify -d "$3" "$post" || true; fi
+}
+
+before() {
+    run=$(describe_run)      # reads all of stdin: apt must never find its pipe closed
+    snapper_ok || return 0
+    # a run that ended without this script's "after" (the update that brought it: apt had read its settings before)
+    if [ -f "$state" ] && [ "$(sed -n 1p "$state")" != "$(cat /var/tmp/snapper-apt 2>/dev/null)" ]; then
+        name_after "$(sed -n 1p "$state")" "$(sed -n 2p "$state")" "$(sed -n 3p "$state")"
+        rm -f "$state"
+    fi
+    [ -n "$run" ] || return 0
+    important=${run%%"	"*}; label=$(clean "${run#*"	"}")
+    # Debian's hook has just taken the "before" snapshot and left its number here
+    n=$(cat /var/tmp/snapper-apt 2>/dev/null)
+    case $n in ''|*[!0-9]*) return 0 ;; esac
+    # apt can split a run into several dpkg calls: one "before", so an update anywhere makes it an update
+    if [ -f "$state" ] && [ "$(sed -n 1p "$state")" = "$n" ]; then
+        [ "$(sed -n 2p "$state")" = yes ] && important=yes
+        [ "$important" = yes ] || label="$(sed -n 3p "$state"), $label"
+    fi
+    if [ "$important" = yes ]; then
+        snapper modify -d "$label" -u important=yes "$n" || return 0
+    else
+        snapper modify -d "$label" "$n" || return 0
+    fi
+    printf '%s\n%s\n%s\n' "$n" "$important" "$label" > "$state"
+}
+
+after() {
+    snapper_ok || return 0
+    if [ -f "$state" ]; then
+        n=$(sed -n 1p "$state"); important=$(sed -n 2p "$state"); label=$(sed -n 3p "$state")
+        rm -f "$state"
+        # something was left half installed: the snapshot to go back from
+        [ -z "$(dpkg --audit 2>/dev/null)" ] || label="$label, unfinished"
+        name_after "$n" "$important" "$label"
+    fi
+    trim
+}
+
+# The newest 3 pairs of each kind stay (snapper's own limits can't keep two kinds apart: SNAPSHOTS.md).
+# Only the pairs taken around apt runs (cleanup "number"), never the one running or set as the default.
+trim() {
+    # userdata last: it can hold commas of its own
+    snapper --csvout --no-headers list --columns number,type,pre-number,cleanup,active,default,userdata |
+        awk -F, -v keep="$keep" '
+            { type[$1] = $2; pre[$1] = $3; cleanup[$1] = $4; busy[$1] = ($5 == "yes" || $6 == "yes")
+              u = $0; for (i = 1; i <= 6; i++) sub(/^[^,]*,/, "", u); important[$1] = (u ~ /(^|[ ",])important=yes($|[ ",])/) }
+            END {
+                for (p in type) if (type[p] == "post" && cleanup[p] == "number" && (pre[p] in type) && cleanup[pre[p]] == "number") {
+                    # a pair is an update when either half says so (a power cut can leave the "before" alone and marked)
+                    k = (important[p] || important[pre[p]]) ? "u" : "i"
+                    print k, pre[p], p, (busy[p] || busy[pre[p]])
+                }
+            }' |
+        sort -k1,1 -k2,2n |
+        awk -v keep="$keep" '{ n[$1]++; line[$1, n[$1]] = $0 }
+            END { for (k in n) for (j = 1; j <= n[k] - keep; j++) print line[k, j] }' |
+        while read -r _ a b busy; do
+            [ "$busy" = 0 ] || continue
+            snapper delete "$a" "$b" || true
+        done
+}
+
+case ${1:-} in
+    before) before ;;
+    after) after ;;
+esac
+exit 0

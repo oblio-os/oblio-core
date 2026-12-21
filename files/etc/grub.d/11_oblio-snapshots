@@ -1,6 +1,6 @@
 #!/bin/sh
 # SPDX-License-Identifier: GPL-3.0-or-later
-# "Go back to before an update" in the boot menu. The list itself is kept in /boot/snapshots/menu.cfg by
+# "Go back to an earlier state" in the boot menu. The list itself is kept in /boot/snapshots/menu.cfg by
 # /usr/lib/oblio/snapshot-boot, so a new snapshot doesn't need the whole menu rebuilt.
 set -e
 [ -x /usr/lib/oblio/snapshot-boot ] && /usr/lib/oblio/snapshot-boot supported || exit 0
@@ -8,7 +8,7 @@ uuid=$(blkid -s UUID -o value "$(findmnt -nro SOURCE /boot)")
 cat <<M
 search --no-floppy --fs-uuid --set=root $uuid
 if [ -s /snapshots/menu.cfg ]; then
-    submenu 'Go back to before an update' {
+    submenu 'Go back to an earlier state' {
         search --no-floppy --fs-uuid --set=root $uuid
         configfile /snapshots/menu.cfg
     }
