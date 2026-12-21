@@ -1,0 +1,4 @@
+// Oblio: an apt run that wouldn't fit on the disk stops before anything changes, instead of leaving packages half
+// installed. Only /usr/lib/oblio/space-check's "not enough room" (3) stops apt; anything else lets it go on.
+// (The command starts with "if", like 81oblio-snapshots, so it gets apt's list in version 3.)
+DPkg::Pre-Install-Pkgs { "if [ -x /usr/lib/oblio/space-check ]; then /usr/lib/oblio/space-check; [ $? != 3 ]; else cat >/dev/null; fi"; };

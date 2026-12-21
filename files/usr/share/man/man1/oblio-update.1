@@ -9,6 +9,8 @@ updates Debian's and Oblio's packages together. It refreshes the package
 lists, then shows what is waiting: security fixes, other Debian updates and
 Oblio's updates (with what changed in them), new packages the updates bring,
 and anything that would be removed. Nothing happens until you answer yes.
+If one package source can't be checked (Oblio's archive moved, a mirror down),
+it warns and goes on with the others, so Debian's security fixes still arrive.
 .PP
 It installs in one apt run, so snapper's apt hook takes one snapshot before and
 one after, kept as one of the last three updates. A config file you changed is kept; the package's new default is
@@ -27,11 +29,32 @@ waiting" count happen either way. (The older
 .B apt-get upgrade
 holds new kernels back until a
 .BR full-upgrade .)
+.PP
+If an earlier update was cut short (a power cut, a full disk), it finishes that
+first, unpacking again what was only half unpacked; if that would remove a
+package, it stops and says so instead. When apt can't work out the updates at
+all, it shows apt's message rather than saying everything is up to date.
+.SH FREE SPACE
+Every apt run, this one or a plain
+.BR "apt install" ,
+stops before anything changes when what it would unpack doesn't fit on the
+system disk, or in
+.I /boot
+when kernels or the system's startup images are rewritten. It says how much is
+needed and how to make room. Because a snapshot keeps the old files, a package
+takes its whole unpacked size. To skip the check once:
+.B sudo apt -o Oblio::Space-Check=false
+\&...
 .SH FILES
 .TP
 .I /var/lib/oblio/updates
 how many updates are waiting, refreshed after every apt run; the login
 greeting reads it.
+.TP
+.I /etc/apt/apt.conf.d/79oblio-space
+runs
+.I /usr/lib/oblio/space-check
+before every apt run unpacks anything.
 .TP
 .I /etc/apt/apt.conf.d/50oblio-updates
 refreshes the package lists once a day. Nothing installs on its own.

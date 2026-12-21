@@ -14,6 +14,7 @@ red=$'\e[1;31m' bold=$'\e[1m' faint=$'\e[2m' off=$'\e[0m'
 [[ -t 1 ]] || red='' bold='' faint='' off=''
 msg() { printf '%s==>%s %s%s%s\n' "$red" "$off" "$bold" "$*" "$off"; }
 die() { printf '%serror:%s %s\n' "$red" "$off" "$*" >&2; exit 1; }
+warn() { printf '%swarning:%s %s\n' "$red" "$off" "$*" >&2; }
 as_root() { if [[ $EUID == 0 ]]; then "$@"; else sudo "$@"; fi; }
 
 case "${1:-}" in
@@ -28,19 +29,41 @@ esac
 
 # the upgrade, with what no longer anything needs removed in the same run; apt waits for another apt to finish
 apt_opts=(-o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold)
-plan() { apt-get -s -o Debug::NoLocking=1 --autoremove full-upgrade 2>/dev/null | grep -E '^(Inst|Remv) ' || true; }
+# what apt would do. When apt can't work it out (packages left broken), say so with apt's own words: never "up to date"
+plan() {
+    local out
+    if ! out=$(LC_ALL=C.UTF-8 apt-get -s -o Debug::NoLocking=1 --autoremove full-upgrade 2>&1); then
+        printf '%s\n' "$out" | grep -E '^(E:| )' | head -20 >&2
+        die "apt can't work out the updates: some packages are broken (above). 'sudo apt --fix-broken install' usually repairs it."
+    fi
+    grep -E '^(Inst|Remv) ' <<< "$out" || true
+}
 
 msg "Checking for updates"
-as_root apt-get -qq -o DPkg::Lock::Timeout=300 update || die "couldn't check for updates (see apt's message above). Nothing was changed."
+# One source failing (Oblio's archive moved, a mirror down) mustn't hold back the others, Debian's security updates
+# above all: apt keeps the last list it had of a source it couldn't read, and goes on with the rest.
+as_root apt-get -qq -o DPkg::Lock::Timeout=300 update ||
+    warn "some package sources couldn't be checked (see apt's message above). Going on with what could be: their updates are still safe to install."
 
 # an earlier run was cut short (a power cut, a full disk) and left packages half installed: finish those first
 if [[ -n $(as_root dpkg --audit 2>/dev/null) ]]; then
     msg "Finishing an update that was interrupted"
-    as_root dpkg --force-confdef --force-confold --configure -a ||
+    # first what's unpacked but not set up; a package only half unpacked (a full disk) needs apt to unpack it again
+    as_root dpkg --force-confdef --force-confold --configure -a || true
+    if [[ -n $(as_root dpkg --audit 2>/dev/null) ]]; then
+        repair=$(LC_ALL=C.UTF-8 apt-get -s -o Debug::NoLocking=1 -f install 2>&1) || true
+        # apt's repair may want to remove packages: never without asking
+        if grep -q '^Remv ' <<< "$repair"; then
+            awk '/^Remv /{print "  " $2}' <<< "$repair" >&2
+            die "repairing the interrupted update would remove the packages above. To do that: sudo apt --fix-broken install. Or 'sudo oblio-rollback' lists the systems you can go back to."
+        fi
+        as_root apt-get "${apt_opts[@]}" -y -f install || true
+    fi
+    [[ -z $(as_root dpkg --audit 2>/dev/null) ]] ||
         die "some packages could not be finished (see the messages above). 'sudo oblio-rollback' lists the systems you can go back to."
 fi
 
-planned=$(plan)
+planned=$(plan) || exit 1
 if [[ -z $planned ]]; then
     echo "Everything is up to date."
     exit 0
@@ -131,7 +154,8 @@ read -rp "Install? [Y/n] " answer || answer=n
 [[ -z $answer || $answer == [yY]* ]] || { echo "Nothing was changed."; exit 0; }
 
 # install exactly what was shown: if new updates arrived meanwhile, say so instead
-[[ $(plan) == "$planned" ]] || die "the updates changed while you were reading. Run oblio-update again to see them."
+now=$(plan) || exit 1
+[[ $now == "$planned" ]] || die "the updates changed while you were reading. Run oblio-update again to see them."
 
 marker=$(mktemp); trap 'rm -f "$marker"' EXIT
 msg "Installing"

@@ -1,3 +1,41 @@
+oblio-core (0.4.1) oblio-dev; urgency=medium
+
+  * Fix: if one package source can't be checked (Oblio's archive moved, a
+    mirror down), oblio-update and the "updates are waiting" count go on with
+    the others, so Debian's security fixes still arrive.
+  * Fix: locate finds the files in your home folder (and /var/log, /srv);
+    the snapshots stay out of it.
+  * Fix: programs in ~/.local/bin and ~/bin are found in fish, as in bash.
+  * New: on IPv6 networks, connections go out from temporary addresses that
+    change over time, as on Ubuntu, Windows and macOS.
+  * New: a program can't read another program's memory unless it started
+    it (Linux's own default, kept by Ubuntu, Mint, Pop!_OS and Arch). To
+    attach a debugger to a running program, use sudo.
+  * New: a monthly disk check. btrfs compares everything on the disk with
+    its checksums; if anything is damaged, the login greeting says so, while
+    the files can still be copied.
+  * New: when a program crashes, a record of it is kept for three days
+    (coredumpctl), so crashes can be understood and fixed.
+  * New: on Wi-Fi, a different hardware address on every network, the same
+    one every time on the same network (as Fedora). Networks can't follow
+    the computer from place to place.
+  * New: NetworkManager notices when a Wi-Fi needs signing in first (hotels,
+    airports), with Debian's network-test.debian.org.
+  * New: more room for programs that watch files (editors, sync tools, the
+    desktop): Arch's limits. Kernel addresses hidden from normal programs.
+  * New: bluez-firmware, for older Broadcom Bluetooth.
+  * New: an apt run that wouldn't fit on the disk stops before anything
+    changes (apt itself checks only the downloads, then leaves packages half
+    installed), with how much room is needed. The login greeting also says
+    when the system disk or /boot is nearly full.
+  * New: a disk that reports it's failing (smartd) is shown at login. Its
+    only warning was an email, and there's no mail program.
+  * oblio-update finishes an interrupted update even when a package was
+    only half unpacked, and never says "up to date" when apt can't work out
+    the updates.
+
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Mon, 21 Dec 2026 18:00:00 +0000
+
 oblio-core (0.4) oblio-dev; urgency=medium
 
   * New: installing things no longer pushes out the snapshots of your last

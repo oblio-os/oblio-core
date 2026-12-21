@@ -1,0 +1,20 @@
+#!/bin/sh
+# Oblio: a disk that reports a problem (smartd's checks) is shown at login, as the monthly disk check's findings are.
+# Debian's only other way, 10mail, needs a mail program, which Oblio doesn't have. smartd runs this through
+# /usr/share/smartmontools/smartd-runner, with SMARTD_DEVICE, SMARTD_FAILTYPE and SMARTD_MESSAGE set.
+# The alerts go to /var/lib/oblio/disk-health: DEVICE<tab>KIND<tab>WHEN<tab>MESSAGE, the newest of each kind.
+state=/var/lib/oblio/disk-health
+case "${SMARTD_FAILTYPE:-}" in
+    '') exit 0 ;;
+    EmailTest) logger -t oblio-disk-health "smartd's test alert for ${SMARTD_DEVICE:-a disk} reached Oblio"; exit 0 ;;
+esac
+mkdir -p "${state%/*}"
+tmp=$(mktemp "$state.XXXXXX") || exit 0
+{
+    [ -r "$state" ] && awk -F'\t' -v d="${SMARTD_DEVICE:-}" -v t="$SMARTD_FAILTYPE" '!($1 == d && $2 == t)' "$state"
+    printf '%s\t%s\t%s\t%s\n' "${SMARTD_DEVICE:-?}" "$SMARTD_FAILTYPE" "$(date +%s)" \
+        "$(printf '%s' "${SMARTD_MESSAGE:-}" | tr '\t\n' '  ' | cut -c1-200)"
+} > "$tmp"
+chmod 644 "$tmp" && mv "$tmp" "$state"
+logger -t oblio-disk-health "${SMARTD_DEVICE:-a disk}: ${SMARTD_MESSAGE:-$SMARTD_FAILTYPE}"
+exit 0

@@ -1,0 +1,13 @@
+[Unit]
+Description=Monthly disk check: btrfs compares everything on the disk with its checksums
+Documentation=man:btrfs-scrub(8)
+# not on a laptop's battery: it reads the whole disk
+ConditionACPower=true
+
+[Service]
+Type=oneshot
+ExecStart=/usr/lib/oblio/disk-check
+# only when nothing else wants the computer
+Nice=19
+CPUSchedulingPolicy=idle
+IOSchedulingClass=idle

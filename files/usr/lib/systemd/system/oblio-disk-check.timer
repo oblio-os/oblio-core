@@ -1,0 +1,11 @@
+[Unit]
+Description=Monthly disk check
+
+[Timer]
+OnCalendar=monthly
+RandomizedDelaySec=6h
+# missed while the computer was off: soon after the next start
+Persistent=true
+
+[Install]
+WantedBy=timers.target

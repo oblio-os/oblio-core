@@ -14,19 +14,20 @@ Depends: ${misc:Depends},
 # system
  sudo, fish, micro, nano, vim, less, man-db, manpages, bash-completion,
  xdg-user-dirs, console-setup, locales, systemd-oomd, systemd-zram-generator,
+ systemd-coredump,
 # firmware: all consumer hardware, so any machine works on first boot
  firmware-linux-free, firmware-misc-nonfree, firmware-amd-graphics,
  firmware-intel-graphics, firmware-intel-misc, firmware-intel-sound,
  firmware-nvidia-graphics, firmware-nvidia-gsp, firmware-iwlwifi,
  firmware-realtek, firmware-atheros, firmware-brcm80211, firmware-mediatek,
  firmware-libertas, firmware-cirrus, firmware-sof-signed, firmware-ath9k-htc,
- firmware-carl9170, amd64-microcode, intel-microcode,
+ firmware-carl9170, bluez-firmware, amd64-microcode, intel-microcode,
 # boot
  linux-image-amd64, grub-efi-amd64, grub-efi-amd64-signed, shim-signed,
  efibootmgr, mokutil,
  initramfs-tools, cryptsetup, cryptsetup-initramfs, btrfs-progs, snapper,
 # network
- network-manager, wpasupplicant, iw, wireless-regdb, modemmanager,
+ network-manager, network-manager-config-connectivity-debian, wpasupplicant, iw, wireless-regdb, modemmanager,
  usb-modeswitch, ufw, openssh-client, iputils-ping, bind9-dnsutils,
  ca-certificates, curl, wget, systemd-timesyncd,
 # bluetooth, audio

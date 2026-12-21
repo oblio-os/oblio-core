@@ -28,6 +28,20 @@ if [ "$1" = configure ] && [ -n "$2" ] && dpkg --compare-versions "$2" lt 0.4 &&
         echo "oblio-core: WARNING: couldn't raise snapper's NUMBER_LIMIT to 2-14: some installs' snapshots may go early" >&2
 fi
 
+# Settings that take effect now, not at the next boot (deb-systemd-invoke does nothing in an installer's chroot):
+# the memory protection (60-oblio-ptrace.conf), and locate's index with your files in it. Temporary IPv6 addresses
+# (oblio-ipv6-privacy.conf) start with the next connection: restarting the network under someone is worse.
+if [ "$1" = configure ]; then
+    deb-systemd-invoke restart systemd-sysctl.service >/dev/null 2>&1 || true
+    # only on a running system, never in a chroot. locate's service is a "static" one, which deb-systemd-invoke never
+    # starts; in the background, so the update doesn't wait for it
+    if [ -d /run/systemd/system ] && ! systemd-detect-virt -q --chroot; then
+        systemctl daemon-reload || true
+        systemctl start --no-block plocate-updatedb.service || true
+        if command -v nmcli >/dev/null; then nmcli general reload conf >/dev/null 2>&1 || true; fi
+    fi
+fi
+
 #DEBHELPER#
 
 exit 0

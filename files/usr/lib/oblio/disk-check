@@ -1,0 +1,26 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Oblio's monthly disk check (oblio-disk-check.timer): btrfs reads everything on the disk and compares it with its
+# checksums, so a failing disk is noticed while the files can still be copied, not on the day they're needed. The
+# result goes to /var/lib/oblio/disk-check; the login greeting speaks up if anything was wrong.
+#   disk-check [MOUNTPOINT [STATE-FILE]]     (default: / and /var/lib/oblio/disk-check)
+set -u
+target=${1:-/} state=${2:-/var/lib/oblio/disk-check}
+[ "$(stat -f -c %T "$target")" = btrfs ] || exit 0
+
+btrfs scrub start -B -c 3 "$target" >/dev/null 2>&1; rc=$?
+raw=$(btrfs scrub status -R "$target" 2>/dev/null)
+count() { printf '%s\n' "$raw" | awk -v key="$1:" '$1 == key { n += $2 } END { print n + 0 }'; }
+errors=$(( $(count read_errors) + $(count csum_errors) + $(count verify_errors) + $(count super_errors) ))
+unrepaired=$(count uncorrectable_errors)
+# what the disk got wrong in everyday use too, counted by btrfs since the disk was set up
+device=$(btrfs device stats "$target" 2>/dev/null | awk '{ n += $2 } END { print n + 0 }')
+
+mkdir -p "${state%/*}"
+tmp=$(mktemp "$state.XXXXXX") || exit 0
+printf 'checked=%s\nfinished=%s\nerrors=%s\nunrepaired=%s\ndevice_errors=%s\n' "$(date +%s)" \
+    "$([ "$rc" = 0 ] || [ "$rc" = 3 ] && echo yes || echo no)" "$errors" "$unrepaired" "$device" > "$tmp"
+chmod 644 "$tmp" && mv "$tmp" "$state"
+echo "disk check: $errors errors found ($unrepaired not repaired); $device errors in everyday use since the disk was set up"
+exit 0

@@ -1,0 +1,3 @@
+# locate's index service is a static unit, which deb-systemd-invoke refuses to start; systemctl runs only on a booted
+# system outside a chroot, in the background (--no-block)
+maintainer-script-calls-systemctl [postinst:*]

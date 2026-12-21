@@ -1,0 +1,65 @@
+#!/bin/bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Stops an apt run before anything changes when what it's about to unpack doesn't fit (apt itself checks only that the
+# downloads fit, then a full disk leaves packages half installed). Run by apt (/etc/apt/apt.conf.d/79oblio-space),
+# apt's list of changes on stdin (Pre-Install-Pkgs, version 3). Exit 3: not enough room; anything else lets apt go on,
+# so a mistake in here never blocks apt. Skip it once: sudo apt -o Oblio::Space-Check=false ...
+#
+# A snapshot keeps the old files, so a package takes its whole unpacked size, not the difference.
+
+in=$(cat)
+# this apt run's configuration comes first, up to an empty line
+grep -qiE '^Oblio::Space-Check=(false|no|off|0)$' <<< "$in" && exit 0
+mapfile -t debs < <(awk '!body { if ($0 == "") body = 1; next } NF >= 9 && $9 ~ /\.deb$/ && !seen[$9]++ { print $9 }' <<< "$in")
+(( ${#debs[@]} )) || exit 0      # only removals or settings: they make room
+
+root_kib=0 boot_kib=0 startup=no
+for deb in "${debs[@]}"; do
+    [[ -r $deb ]] || continue
+    size=$(dpkg-deb -f "$deb" Installed-Size 2>/dev/null); [[ $size =~ ^[0-9]+$ ]] || continue
+    root_kib=$(( root_kib + size ))
+    case $(dpkg-deb -f "$deb" Package 2>/dev/null) in
+        linux-image-*)
+            startup=yes
+            boot_kib=$(( boot_kib + $(dpkg-deb -c "$deb" 2>/dev/null | awk '$6 ~ /^\.\/boot\// { s += $3 } END { print int(s / 1024) }') )) ;;
+        # these rebuild the system's startup images (initrd) in /boot
+        firmware-*|*-microcode|initramfs-tools*|cryptsetup*|systemd|udev|busybox|kmod|plymouth*|btrfs-progs|nvidia-*) startup=yes ;;
+    esac
+done
+(( root_kib )) || exit 0
+
+free_kib() { df -k --output=avail "$1" 2>/dev/null | awk 'NR == 2 { print $1 }'; }
+gb() { awk -v k="$1" 'BEGIN { g = k / 1e6; if (g < 1) printf "%d MB", k / 1000; else printf (g < 10 ? "%.1f GB" : "%.0f GB"), g }'; }
+problems=()
+
+# the downloads are on the disk already; room for dpkg's own records and the filesystem's on top
+need=$(( root_kib + root_kib / 10 + 100000 )) free=$(free_kib /)
+[[ $free =~ ^[0-9]+$ ]] && (( free < need )) &&
+    problems+=("on the system disk: this needs about $(gb "$need"), and $(gb "$free") is free.")
+
+# /boot on its own: a new kernel and a startup image rebuilt next to the old one (the old one is replaced at the end)
+if mountpoint -q /boot && [[ $startup == yes ]]; then
+    largest=$(find /boot -maxdepth 1 -name 'initrd.img-*' -printf '%s\n' 2>/dev/null | sort -n | tail -1)
+    need=$(( boot_kib + ${largest:-80000000} * 11 / 10240 + 10000 )) free=$(free_kib /boot)
+    [[ $free =~ ^[0-9]+$ ]] && (( free < need )) &&
+        problems+=("in /boot, where the system's kernels are: this needs about $(gb "$need"), and $(gb "$free") is free.")
+fi
+(( ${#problems[@]} )) || exit 0
+
+{
+    echo
+    echo "Not enough free space. Nothing was changed."
+    printf '  %s\n' "${problems[@]}"
+    echo "Make room first, then try again: delete files you don't need, old snapshots (sudo snapper list, then"
+    echo "sudo snapper delete NUMBER) or old kernels (sudo apt autoremove)."
+    echo
+} >&2
+
+# Debian's snapper hook took its "before" snapshot just now: with nothing changed, it isn't needed
+if [[ -r /var/tmp/snapper-apt ]]; then
+    n=$(< /var/tmp/snapper-apt)
+    [[ $n =~ ^[0-9]+$ ]] && snapper delete "$n" >/dev/null 2>&1
+    rm -f /var/tmp/snapper-apt
+fi
+exit 3

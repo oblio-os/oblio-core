@@ -7,3 +7,15 @@ files/usr/share/snapper/config-templates/oblio usr/share/snapper/config-template
 files/usr/lib/oblio/setup-snapshots usr/lib/oblio
 files/usr/lib/oblio/home-folders usr/lib/oblio
 files/usr/lib/systemd/user/oblio-home-folders.service usr/lib/systemd/user
+files/usr/lib/systemd/system/plocate-updatedb.service.d/oblio.conf usr/lib/systemd/system/plocate-updatedb.service.d
+files/usr/lib/NetworkManager/conf.d/oblio-ipv6-privacy.conf usr/lib/NetworkManager/conf.d
+files/usr/lib/sysctl.d/60-oblio-ptrace.conf usr/lib/sysctl.d
+files/usr/lib/sysctl.d/60-oblio-inotify.conf usr/lib/sysctl.d
+files/usr/lib/sysctl.d/60-oblio-kernel-pointers.conf usr/lib/sysctl.d
+files/usr/lib/NetworkManager/conf.d/oblio-wifi-mac.conf usr/lib/NetworkManager/conf.d
+files/usr/lib/systemd/coredump.conf.d/oblio.conf usr/lib/systemd/coredump.conf.d
+files/usr/lib/tmpfiles.d/oblio-coredump.conf usr/lib/tmpfiles.d
+files/usr/lib/oblio/disk-check usr/lib/oblio
+files/usr/lib/systemd/system/oblio-disk-check.service usr/lib/systemd/system
+files/usr/lib/systemd/system/oblio-disk-check.timer usr/lib/systemd/system
+files/etc/smartmontools/run.d/60oblio-disk-health etc/smartmontools/run.d
