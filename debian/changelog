@@ -1,3 +1,13 @@
+oblio-core (0.4.2) oblio-dev; urgency=medium
+
+  * New: the developer tools (oblio-devtools) are a full developer kit:
+    CMake, Meson, Ninja, the autotools, gdb, strace, valgrind, perf, Python
+    (venv, pip, pipx), shellcheck, and Rust through rustup. With it, perf can
+    profile your own programs without sudo.
+  * Any copy of the source now builds exactly the same packages.
+
+ -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Tue, 22 Dec 2026 08:01:23 +0000
+
 oblio-core (0.4.1) oblio-dev; urgency=medium
 
   * Fix: if one package source can't be checked (Oblio's archive moved, a

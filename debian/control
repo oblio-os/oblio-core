@@ -140,7 +140,29 @@ Description: Oblio: drawing tablets
 Package: oblio-devtools
 Section: metapackages
 Architecture: all
-Depends: ${misc:Depends}, build-essential, git
+Depends: ${misc:Depends},
+# building
+ build-essential, git, pkgconf, cmake, meson, ninja-build, autoconf, automake,
+ libtool, bison, flex, gettext, patch, ccache, manpages-dev,
+# debugging
+ gdb, strace, ltrace, valgrind, linux-perf,
+# python
+ python3-dev, python3-venv, python3-pip, pipx,
+# shell scripts
+ shellcheck
+# Rust: Debian's rustup, recommended rather than required: it conflicts with Debian's own cargo and rustc, so a
+# package that needs those can replace it without taking this kit away
+Recommends: rustup
 Description: Oblio: tools for building software
- The C and C++ compilers, make and the Debian build basics
- (build-essential), and git.
+ A developer kit for writing and building your own software on Oblio:
+ .
+  * building: the C and C++ compilers and make (build-essential), git,
+    pkgconf, CMake, Meson, Ninja, the autotools, bison, flex, gettext, ccache
+    and the C library's manual pages
+  * debugging: gdb, strace, ltrace, valgrind and perf (which can profile your
+    own programs without sudo, as on Linux's own default)
+  * Python: headers, venv, pip and pipx (Debian keeps pip out of the
+    system's own Python: use a venv, or pipx for Python programs)
+  * shellcheck, for shell scripts
+  * Rust: rustup (run "rustup default stable" once to download the current
+    Rust into your home folder; "rustup update" keeps it current)

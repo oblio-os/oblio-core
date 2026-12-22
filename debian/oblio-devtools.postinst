@@ -1,0 +1,7 @@
+#!/bin/sh
+set -e
+# perf for your own programs now, not only after the next start (60-oblio-perf.conf); nothing in an installer's chroot
+if [ "$1" = configure ]; then
+    deb-systemd-invoke restart systemd-sysctl.service >/dev/null 2>&1 || true
+fi
+#DEBHELPER#
