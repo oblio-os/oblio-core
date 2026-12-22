@@ -7,3 +7,7 @@ include /usr/share/dpkg/pkg-info.mk
 # the version people see is this package's own
 execute_after_dh_install:
 	sed -i 's/@VERSION@/$(DEB_VERSION)/' debian/oblio-branding/usr/lib/os-release
+
+# every file gets the changelog's date, not only the newer ones: any copy of the source builds the same packages
+execute_before_dh_builddeb:
+	for p in $$(dh_listpackages); do find debian/$$p -exec touch -h -d @$(SOURCE_DATE_EPOCH) {} +; done
