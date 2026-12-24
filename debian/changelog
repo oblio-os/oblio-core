@@ -4,6 +4,10 @@ oblio-core (0.4.2) oblio-dev; urgency=medium
     CMake, Meson, Ninja, the autotools, gdb, strace, valgrind, perf, Python
     (venv, pip, pipx), shellcheck, and Rust through rustup. With it, perf can
     profile your own programs without sudo.
+  * New: updates come from the channel oblio-stable, which only ever gets
+    stable versions.
+  * New: oblio-next, a command for those who want to try the newest work
+    before it's stable. oblio-update never takes anything from there.
   * Any copy of the source now builds exactly the same packages.
 
  -- tudorblank <118472364+tudorblank@users.noreply.github.com>  Tue, 22 Dec 2026 08:01:23 +0000

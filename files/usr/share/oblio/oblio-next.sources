@@ -1,0 +1,7 @@
+# Oblio's newest work, before it's stable. Put here by "oblio-next on"; "oblio-next off" takes it away.
+# It has a key of its own, which is good for nothing else.
+Types: deb
+URIs: https://oblio-os.github.io/oblio-next/
+Suites: oblio-next
+Components: main
+Signed-By: /usr/share/keyrings/oblio-next-keyring.pgp

@@ -1,0 +1,124 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Oblio's newest work, before it's stable: right now, that's the desktop. It can break at any time.
+#   oblio-next on        follow it, and install the desktop
+#   oblio-next update    get the newest
+#   oblio-next off       back to stable
+#
+# oblio-update never takes anything from here: /etc/apt/preferences.d/oblio-next tells apt so, on this computer.
+# Every change is one apt run, so "sudo oblio-rollback" can undo it, like any update.
+
+set -euo pipefail
+
+red=$'\e[1;31m' bold=$'\e[1m' faint=$'\e[2m' off=$'\e[0m'
+[[ -t 1 ]] || red='' bold='' faint='' off=''
+msg() { printf '%s==>%s %s%s%s\n' "$red" "$off" "$bold" "$*" "$off"; }
+die() { printf '%serror:%s %s\n' "$red" "$off" "$*" >&2; exit 1; }
+as_root() { if [[ $EUID == 0 ]]; then "$@"; else sudo "$@"; fi; }
+yes_to() { local answer; read -rp "$1 [Y/n] " answer || answer=n; [[ -z $answer || $answer == [yY]* ]]; }
+
+source=/etc/apt/sources.list.d/oblio-next.sources
+rule=/etc/apt/preferences.d/oblio-next
+
+# the rule first: there's no moment when apt knows the source and would use it by itself
+follow() {
+    as_root install -m644 /usr/share/oblio/oblio-next.preferences "$rule"
+    as_root install -m644 /usr/share/oblio/oblio-next.sources "$source"
+}
+unfollow() { as_root rm -f "$source" "$rule"; }
+
+# asks this channel only: the others are oblio-update's
+refresh() {
+    msg "Checking for the newest"
+    as_root apt-get -qq -o DPkg::Lock::Timeout=300 -o Dir::Etc::SourceList="$source" -o Dir::Etc::SourceParts=/dev/null \
+        -o APT::Get::List-Cleanup=0 -o APT::Update::Error-Mode=any update
+}
+
+! grep -q 'oblio\.snapshot=' /proc/cmdline ||
+    die "this is a snapshot, started to try it out: changes wouldn't last. Keep it first (sudo oblio-rollback) or restart."
+
+# "package version" for everything in the channel
+channel() {
+    local lists
+    # shellcheck disable=SC2016  # apt fills that in, not the shell
+    mapfile -t lists < <(apt-get indextargets --format '$(FILENAME)' 'Codename: oblio-next' 'Created-By: Packages')
+    ((${#lists[@]})) || return 0
+    /usr/lib/apt/apt-helper cat-file "${lists[@]}" | awk '/^Package: /{p = $2} /^Version: /{print p, $2}'
+}
+# its version, or nothing
+installed() { { dpkg-query -W -f '${db:Status-Status} ${Version}' "$1" 2>/dev/null || true; } | sed -n 's/^installed //p'; }
+
+# what changed in a package since a version: one line for each commit
+changes() { # name old
+    local log=/usr/share/doc/$1/changelog.gz
+    [[ -f $log ]] || return 0
+    gzip -dc "$log" | awk -v old="$2" '
+        /^[a-z]/ { v = $2; gsub(/[()]/, "", v); if (v == old) seen = 1 }
+        /^  \* / && !seen && ++n <= 30 { print }'
+}
+
+install_newest() {
+    local package version now wanted=() old=()
+    while read -r package version; do
+        now=$(installed "$package")
+        [[ $now != "$version" ]] || continue
+        wanted+=("$package=$version") old+=("$package $now")
+        printf '    %-24s %s%s%s\n' "$package" "$faint" "${now:+$now → }$version" "$off"
+    done < <(channel)
+    ((${#wanted[@]})) || { echo "You have the newest."; return; }
+
+    # apt shows the rest it brings, and asks. Only what's needed: what these packages merely recommend is a lot (Samba)
+    as_root apt-get -o DPkg::Lock::Timeout=300 -o Dpkg::Options::=--force-confdef -o Dpkg::Options::=--force-confold \
+        --no-install-recommends --allow-downgrades install "${wanted[@]}"
+
+    msg "What's new"
+    local said='' news
+    for line in "${old[@]}"; do
+        read -r package now <<<"$line"
+        [[ -n $now ]] || continue
+        news=$(changes "$package" "$now")
+        [[ -z $news || $news == "$said" ]] || printf '%s\n' "$news"
+        said=$news
+    done
+
+    if pgrep -u "$(id -u)" -x oblio-session >/dev/null; then
+        echo
+        echo "The desktop still runs the old version. Terminals stay open when it restarts, but other apps close."
+        if yes_to "Restart the desktop now?"; then oblio-desktop restart; else echo "Later: oblio-desktop restart"; fi
+    elif command -v oblio-desktop >/dev/null; then
+        echo "Start the desktop from a text screen with: oblio-desktop"
+    fi
+}
+
+case "${1:-}" in
+    on)
+        echo "This is Oblio's newest work. It can break at any time. 'oblio-next off' brings you back to stable."
+        yes_to "Follow it on this computer?" || { echo "Nothing was changed."; exit 0; }
+        follow
+        refresh || { unfollow; die "can't reach the channel. Nothing was changed."; }
+        install_newest ;;
+    update)
+        [[ -f $source ]] || die "this computer follows stable. To follow the newest work: oblio-next on"
+        refresh || die "can't reach the channel. Nothing was changed."
+        install_newest ;;
+    off)
+        [[ -f $source ]] || die "this computer follows stable already."
+        mapfile -t packages < <(channel | cut -d' ' -f1)
+        unfollow
+        as_root apt-get -qq -o DPkg::Lock::Timeout=300 update || true
+        # what's in stable goes back to that version; what isn't there yet is removed
+        back=()
+        for package in "${packages[@]}"; do
+            [[ -n $(installed "$package") ]] || continue
+            stable=$(apt-cache madison "$package" | awk -F' *[|] *' 'NR == 1 { print $2 }')
+            if [[ -n $stable ]]; then back+=("$package=$stable"); else back+=("$package-"); fi
+        done
+        ((!${#back[@]})) || as_root apt-get -o DPkg::Lock::Timeout=300 --allow-downgrades --autoremove install "${back[@]}" || {
+            follow
+            die "nothing was removed, so this computer still follows the newest work."
+        }
+        msg "Back to stable" ;;
+    -h | --help | '') sed -n '4,11p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) die "unknown option: $1 (oblio-next --help)" ;;
+esac

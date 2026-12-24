@@ -1,0 +1,27 @@
+.TH OBLIO-NEXT 1 2026-12-24 Oblio
+.SH NAME
+oblio-next \- follow Oblio's newest work, before it's stable
+.SH SYNOPSIS
+.B oblio-next
+.BR on | update | off
+.SH DESCRIPTION
+Everything new in Oblio's desktop comes here first, right after it's written.
+It can break at any time.
+.BR oblio-update (1)
+never takes anything from here.
+.TP
+.B on
+follows it on this computer, and installs the desktop.
+.TP
+.B update
+gets the newest, says what changed, and offers to restart the desktop.
+.TP
+.B off
+goes back to stable. What isn't in stable yet is removed.
+.PP
+Each of them is one apt run, so
+.B sudo oblio-rollback
+can undo it.
+.SH SEE ALSO
+.BR oblio-update (1),
+.BR oblio-rollback (1)

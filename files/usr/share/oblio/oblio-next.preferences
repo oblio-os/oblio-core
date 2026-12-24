@@ -1,0 +1,6 @@
+# Put here by "oblio-next on"; "oblio-next off" takes it away.
+# Nothing from oblio-next is ever installed or updated by itself: not by oblio-update, not by apt.
+# Only the command oblio-next does that.
+Package: *
+Pin: release n=oblio-next
+Pin-Priority: 1

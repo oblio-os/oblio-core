@@ -54,7 +54,7 @@ Description: Oblio's base system
 
 Package: oblio-update
 Architecture: all
-Depends: ${misc:Depends}, apt
+Depends: ${misc:Depends}, apt, oblio-keyring, procps
 Recommends: snapper, sudo
 Description: Oblio's update command and "updates are waiting" notice
  oblio-update updates Debian's and Oblio's packages together: it shows what's
@@ -62,6 +62,9 @@ Description: Oblio's update command and "updates are waiting" notice
  .
  Package lists refresh once a day and the login greeting (fish) says when
  updates are waiting. Nothing ever installs on its own.
+ .
+ oblio-update only ever installs stable versions. oblio-next is for people who
+ want to try the newest work before that.
 
 Package: oblio-rollback
 Architecture: all
@@ -92,7 +95,8 @@ Architecture: all
 Depends: ${misc:Depends}
 Description: Oblio Archive Key, which apt checks Oblio's packages with
  The public Oblio Archive Key, in /usr/share/keyrings. apt trusts it only for
- Oblio's own archive (see oblio-apt-source), never for other sources.
+ Oblio's own archive (see oblio-apt-source), never for other sources. The key
+ of oblio-next is here too, and is only good for that.
  .
  New versions of this package carry the key's renewals, well before it
  expires.
@@ -103,7 +107,7 @@ Depends: ${misc:Depends}, apt, ca-certificates, oblio-keyring
 Description: Oblio's package archive as an apt source
  Adds Oblio's package archive to apt, next to Debian's
  (/etc/apt/sources.list.d/oblio.sources), so apt installs and updates Oblio's
- own packages. Edit the file to choose the channel this machine follows.
+ own packages. Only stable versions come from it.
 
 Package: oblio-printing
 Section: metapackages
